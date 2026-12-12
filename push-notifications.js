@@ -3,6 +3,8 @@
     const PREFERENCES_KEY = 'grest_push_preferences_v1';
     const DISMISSED_KEY = 'grest_push_prompt_dismissed_v1';
     const FUNCTION_NAME = 'push-notifications';
+    const PREFERENCES_SYNC_CHANNEL = 'grest-push-preferences-sync';
+    let preferencesSyncChannel = null;
     const DEFAULT_PREFERENCES = Object.freeze({
         grestManager: true,
         grestActivities: true,
@@ -44,6 +46,29 @@
 
     function saveLocalPreferences(preferences) {
         localStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences));
+        if (preferencesSyncChannel) {
+            preferencesSyncChannel.postMessage(preferences);
+        }
+    }
+
+    function getSyncedPreferencesFromPayload(payload) {
+        if (!payload || typeof payload !== 'object') return null;
+        return Object.fromEntries(
+            Object.keys(DEFAULT_PREFERENCES).map(key => [
+                key,
+                typeof payload[key] === 'boolean'
+                    ? payload[key]
+                    : DEFAULT_PREFERENCES[key]
+            ])
+        );
+    }
+
+    try {
+        if ('BroadcastChannel' in window) {
+            preferencesSyncChannel = new BroadcastChannel(PREFERENCES_SYNC_CHANNEL);
+        }
+    } catch (error) {
+        console.warn('Sincronizzazione preferenze tra schede non disponibile:', error);
     }
 
     function getDeviceId() {
@@ -79,6 +104,29 @@
         if (error) throw error;
         if (result?.error) throw new Error(result.error);
         return result;
+    }
+
+    async function loadRemotePreferences() {
+        try {
+            const result = await invokePushFunction('get-preferences', {
+                deviceId: getDeviceId()
+            });
+            if (result?.preferences) {
+                const preferences = Object.fromEntries(
+                    Object.keys(DEFAULT_PREFERENCES).map(key => [
+                        key,
+                        typeof result.preferences[key] === 'boolean'
+                            ? result.preferences[key]
+                            : DEFAULT_PREFERENCES[key]
+                    ])
+                );
+                saveLocalPreferences(preferences);
+                return preferences;
+            }
+        } catch (error) {
+            console.warn('Preferenze remote non disponibili:', error);
+        }
+        return readPreferences();
     }
 
     function createPanel() {
@@ -208,10 +256,35 @@
                     ? 'Dispositivo associato all’account animatore selezionato.'
                     : 'Per ricevere la notifica “Gestore del gioco”, seleziona prima il tuo account animatore.';
             }
-            populatePreferencesForm(readPreferences());
+            const initialPreferences = await loadRemotePreferences();
+            populatePreferencesForm(initialPreferences);
             const savePreferencesButton = document.getElementById('savePushPreferences');
             setPreferencesDisabled(false);
             if (savePreferencesButton) savePreferencesButton.disabled = false;
+
+            if (preferencesSyncChannel) {
+                preferencesSyncChannel.addEventListener('message', event => {
+                    const preferences = getSyncedPreferencesFromPayload(event.data);
+                    if (!preferences) return;
+                    localStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences));
+                    populatePreferencesForm(preferences);
+                });
+            }
+            window.addEventListener('storage', event => {
+                if (event.key !== PREFERENCES_KEY || !event.newValue) return;
+                try {
+                    const preferences = getSyncedPreferencesFromPayload(JSON.parse(event.newValue));
+                    if (preferences) populatePreferencesForm(preferences);
+                } catch (error) {
+                    console.warn('Aggiornamento preferenze dalla scheda collegata non valido:', error);
+                }
+            });
+
+            window.setInterval(async () => {
+                if (document.visibilityState !== 'visible') return;
+                const remotePreferences = await loadRemotePreferences();
+                populatePreferencesForm(remotePreferences);
+            }, 15000);
         } else if (localStorage.getItem(DISMISSED_KEY) !== '1') {
             ({ panel, status, button } = createPanel());
         } else {
@@ -261,8 +334,11 @@
                 try {
                     saveLocalPreferences(preferences);
                     if (button.dataset.enabled === 'true') {
-                        await invokePushFunction('preferences', {
+                        const activeSubscription = await registration.pushManager.getSubscription();
+                        if (!activeSubscription) throw new Error('Sottoscrizione push non trovata.');
+                        await invokePushFunction('subscribe', {
                             deviceId: getDeviceId(),
+                            subscription: activeSubscription.toJSON(),
                             preferences,
                             animatorId: getAnimatorId()
                         });
@@ -315,10 +391,12 @@
         const subscription = await registration.pushManager.getSubscription();
         if (subscription && Notification.permission === 'granted') {
             try {
+                const syncedPreferences = await loadRemotePreferences();
+                populatePreferencesForm(syncedPreferences);
                 await invokePushFunction('subscribe', {
                     deviceId: getDeviceId(),
                     subscription: subscription.toJSON(),
-                    preferences: readPreferences(),
+                    preferences: syncedPreferences,
                     animatorId: getAnimatorId()
                 });
                 if (!settingsPage) {

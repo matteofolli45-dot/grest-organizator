@@ -2925,6 +2925,11 @@ input[type="password"]::placeholder {
     display: none !important;
 }
 
+#modal-programmazione:not(.nascosto) {
+    display: flex;
+    z-index: 99999;
+}
+
 .modal-card-2 {
     background-color: #1a1a1a;
     border: 1px solid #333;

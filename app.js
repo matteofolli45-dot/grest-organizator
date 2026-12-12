@@ -1359,6 +1359,9 @@ function confermaPasswordAccount(event) {
         // Salva in Storage
         try {
             localStorage.setItem('selectedAccountId', accountSelezionatoTemporaneo.id);
+            if (Number.isSafeInteger(Number(accountSelezionatoTemporaneo.id_animatore))) {
+                localStorage.setItem('selectedAnimatoreId', String(accountSelezionatoTemporaneo.id_animatore));
+            }
             sessionStorage.setItem('selectedAccountId', accountSelezionatoTemporaneo.id);
         } catch (e) { console.error(e); }
 
@@ -4035,11 +4038,13 @@ async function salvaProgrammazione(fascia) {
     }
 
     // Ricarica la programmazione aggiornata dal DB
-    await caricaProgrammazioneDaSupabase();
+    await caricaProgrammazioneDaSupabase(selezioneProgramma.settimanaIndex);
+    const settimanaSalvata = document.querySelectorAll('.accordion-settimana')[selezioneProgramma.settimanaIndex];
+    settimanaSalvata?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     chiudiModalProgrammazione();
 }
 
-async function caricaProgrammazioneDaSupabase() {
+async function caricaProgrammazioneDaSupabase(settimanaDaAprire = null) {
     if (!sb || !document.querySelector('.attivita-contenitore')) return;
 
     const { data, error } = await sb
@@ -4064,6 +4069,17 @@ async function caricaProgrammazioneDaSupabase() {
 
     // 1. Disegna le attività sulla griglia a schermo
     aggiornaVistaProgrammazione();
+    const settimanaPopolata = Number.isInteger(settimanaDaAprire)
+        ? settimanaDaAprire
+        : registroProgrammazione.find(item => Number.isInteger(item.settimanaIndex))?.settimanaIndex;
+    if (Number.isInteger(settimanaPopolata)) {
+        const accordion = document.querySelectorAll('.accordion-settimana')[settimanaPopolata];
+        const header = accordion?.querySelector('.accordion-header');
+        const content = header?.nextElementSibling;
+        if (header && content && !content.classList.contains('aperto')) {
+            toggleSettimana(header);
+        }
+    }
 
     // 2. Se su PC hai collegato il file locale, lo aggiorna in automatico in background
     if (typeof fileHandleAttivita !== 'undefined' && fileHandleAttivita) {

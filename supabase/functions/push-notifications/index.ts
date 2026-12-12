@@ -404,7 +404,7 @@ Deno.serve(async (request: Request) => {
                 return jsonResponse({ error: "Endpoint push non valido." }, 400, origin);
             }
 
-            const { error } = await supabase.from("push_subscriptions").upsert({
+            const subscriptionValues = {
                 id: deviceId,
                 endpoint: subscription.endpoint,
                 p256dh: subscription.keys.p256dh,
@@ -412,12 +412,62 @@ Deno.serve(async (request: Request) => {
                 preferences: normalizePreferences(preferences),
                 id_animatore: typeof animatorId === "number" ? animatorId : null,
                 updated_at: new Date().toISOString()
-            }, { onConflict: "endpoint" });
-            if (error) {
-                console.error("Salvataggio iscrizione push non riuscito:", error);
+            };
+
+            const { data: existingByEndpoint } = await supabase
+                .from("push_subscriptions")
+                .select("id")
+                .eq("endpoint", subscription.endpoint)
+                .maybeSingle();
+
+            let saveError: unknown = null;
+            if (existingByEndpoint?.id) {
+                const { error: removeOldDeviceError } = await supabase
+                    .from("push_subscriptions")
+                    .delete()
+                    .eq("id", deviceId)
+                    .neq("endpoint", subscription.endpoint);
+                if (removeOldDeviceError) {
+                    saveError = removeOldDeviceError;
+                }
+                if (!saveError) {
+                    const { error } = await supabase
+                        .from("push_subscriptions")
+                        .update(subscriptionValues)
+                        .eq("endpoint", subscription.endpoint);
+                    saveError = error;
+                }
+            } else {
+                const { error } = await supabase
+                    .from("push_subscriptions")
+                    .upsert(subscriptionValues, { onConflict: "id" });
+                saveError = error;
+            }
+            if (saveError) {
+                console.error("Salvataggio iscrizione push non riuscito:", saveError);
                 return jsonResponse({ error: "Impossibile salvare l’iscrizione push." }, 500, origin);
             }
             return jsonResponse({ subscribed: true }, 200, origin);
+        }
+
+        if (action === "get-preferences") {
+            if (typeof deviceId !== "string" || !/^[0-9a-f-]{36}$/i.test(deviceId)) {
+                return jsonResponse({ error: "Identificativo dispositivo non valido." }, 400, origin);
+            }
+            const { data, error } = await supabase
+                .from("push_subscriptions")
+                .select("preferences")
+                .eq("id", deviceId)
+                .maybeSingle();
+            if (error) {
+                console.error("Lettura preferenze push non riuscita:", error);
+                return jsonResponse({ error: "Impossibile leggere le preferenze." }, 500, origin);
+            }
+            return jsonResponse({
+                preferences: data?.preferences
+                    ? normalizePreferences(data.preferences)
+                    : null
+            }, 200, origin);
         }
 
         if (action === "preferences") {
@@ -434,13 +484,17 @@ Deno.serve(async (request: Request) => {
             if (animatorId !== undefined) {
                 updates.id_animatore = animatorId;
             }
-            const { error } = await supabase
+            const { data: updatedRows, error } = await supabase
                 .from("push_subscriptions")
                 .update(updates)
-                .eq("id", deviceId);
+                .eq("id", deviceId)
+                .select("id");
             if (error) {
                 console.error("Aggiornamento preferenze push non riuscito:", error);
                 return jsonResponse({ error: "Impossibile aggiornare le preferenze." }, 500, origin);
+            }
+            if (!updatedRows || updatedRows.length === 0) {
+                return jsonResponse({ error: "Iscrizione push non trovata sul dispositivo." }, 404, origin);
             }
             return jsonResponse({ preferences }, 200, origin);
         }
