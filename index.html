@@ -145,19 +145,17 @@
             <br>
             <section class="mood-card">
                 <h3>Andamento animatore</h3>
-                <div class="mood-grid" id="moodGrid">
-                    <article class="face-card" data-mood="happy">
-                        <span class="face-icon">😊</span>
-                        <span class="face-label">Ottimo</span>
-                    </article>
-                    <article class="face-card" data-mood="neutral">
-                        <span class="face-icon">😐</span>
-                        <span class="face-label">Stabile</span>
-                    </article>
-                    <article class="face-card" data-mood="sad">
-                        <span class="face-icon">😟</span>
-                        <span class="face-label">Attenzione</span>
-                    </article>
+                <div class="behavior-scale" id="behaviorScale" role="group" aria-label="Scala da Critico a Top">
+                    <div class="behavior-scale-track" aria-hidden="true">
+                        <span class="behavior-scale-line"></span>
+                        <span class="behavior-scale-neutral"></span>
+                        <span class="behavior-scale-marker" id="behaviorScaleMarker" hidden></span>
+                    </div>
+                    <div class="behavior-scale-labels" aria-hidden="true">
+                        <span>🔴 Critico</span>
+                        <span>Neutro</span>
+                        <span>🔵 Top</span>
+                    </div>
                 </div>
                 <p id="behaviorMessage">Seleziona un account per vedere l’andamento.</p>
             </section>

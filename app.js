@@ -59,9 +59,45 @@ const appelloSaveQueues = new Map();
 let presenzeRealtimeChannel = null;
 let presenzePollingTimer = null;
 const PRESENZE_POLLING_MS = 1500; // fallback ogni 1,5 secondi
+let grestSyncChannel = null;
+
+function pubblicaAggiornamentoSincronizzazione(tipo) {
+    if (grestSyncChannel) {
+        grestSyncChannel.postMessage({ tipo, timestamp: Date.now() });
+    }
+}
+
+function aggiornaVistaSincronizzata(tipo) {
+    if (tipo === 'presenze') {
+        caricaConteggiPresenze();
+        sincronizzaAppelloCorrente();
+    } else if (tipo === 'sabor') {
+        sincronizzaSaborIncontro();
+    } else if (tipo === 'valutazioni') {
+        aggiornaVistaValutazioni();
+    }
+}
+
+try {
+    if ('BroadcastChannel' in window) {
+        grestSyncChannel = new BroadcastChannel('grest-organizator-sync');
+        grestSyncChannel.addEventListener('message', event => {
+            aggiornaVistaSincronizzata(event.data?.tipo);
+        });
+    }
+} catch (error) {
+    console.warn('Sincronizzazione tra schede non disponibile:', error);
+}
 
 
 const DAILY_EVALUATION_STORAGE_KEY = 'grest_daily_evaluations_v1';
+const DAILY_EVALUATION_VERSION_KEY = 'grest_daily_evaluations_version';
+
+if (!grestSyncChannel) {
+    window.addEventListener('storage', event => {
+        if (event.key === DAILY_EVALUATION_STORAGE_KEY) aggiornaVistaValutazioni();
+    });
+}
 
 /**
  * Mostra una notifica a comparsa (Toast)
@@ -138,7 +174,7 @@ fetch('testi/lista_attivita.txt')
     .then(testo => {
         caricaEParserizzaListaAttivita(testo);
     })
-    .catch(err => console.log("Nessun catalogo di base trovato, attendere importazione admin."));
+    .catch(error => console.warn("Catalogo base non disponibile; attendo una nuova importazione:", error));
 
 // ==========================================
 // 2. Calcoli Date e Settimane GREST
@@ -1175,9 +1211,8 @@ function aggiornaFileAttivitaTxt() {
     const righeTxt = registroProgrammazione.map(r => `${r.dataStr} - ${r.fascia}: ${r.nome}`);
     const contenutoAttivitaTxt = righeTxt.join('\n');
 
-    console.log("--- NUOVO CONTENUTO DI ATTIVITA.TXT ---");
-    console.log(contenutoAttivitaTxt);
-    
+    console.debug("Attivita.txt aggiornato:", righeTxt.length, "righe");
+
     // Salva il file aggiornato in localStorage
     localStorage.setItem('attivita.txt', contenutoAttivitaTxt);
 }
@@ -1476,9 +1511,24 @@ function getSelectedAccount() {
 function getStoredDailyEvaluations() {
     try {
         const raw = localStorage.getItem(DAILY_EVALUATION_STORAGE_KEY);
-        if (!raw) return {};
-        const parsed = JSON.parse(raw);
-        return parsed && typeof parsed === 'object' ? parsed : {};
+        const parsed = raw ? JSON.parse(raw) : {};
+        const evaluations = parsed && typeof parsed === 'object' ? parsed : {};
+        if (localStorage.getItem(DAILY_EVALUATION_VERSION_KEY) !== '2') {
+            Object.values(evaluations).forEach(accountValues => {
+                if (!accountValues || typeof accountValues !== 'object') return;
+                Object.entries(accountValues).forEach(([day, entry]) => {
+                    if (typeof entry === 'string' && entry.toLowerCase() === 'attento') {
+                        accountValues[day] = 'critico';
+                    } else if (entry && typeof entry === 'object' &&
+                        String(entry.value || '').toLowerCase() === 'attento') {
+                        entry.value = 'critico';
+                    }
+                });
+            });
+            localStorage.setItem(DAILY_EVALUATION_STORAGE_KEY, JSON.stringify(evaluations));
+            localStorage.setItem(DAILY_EVALUATION_VERSION_KEY, '2');
+        }
+        return evaluations;
     } catch (error) {
         console.warn('Impossibile leggere le valutazioni giornaliere salvate:', error);
         return {};
@@ -1488,28 +1538,85 @@ function getStoredDailyEvaluations() {
 function saveStoredDailyEvaluations(evaluations) {
     try {
         localStorage.setItem(DAILY_EVALUATION_STORAGE_KEY, JSON.stringify(evaluations));
+        localStorage.setItem(DAILY_EVALUATION_VERSION_KEY, '2');
     } catch (error) {
         console.warn('Impossibile salvare le valutazioni giornaliere:', error);
     }
 }
 
 function getEvaluationScore(value) {
-    switch (String(value || '').toLowerCase()) {
+    const normalizedValue = typeof value === 'object' ? value?.value : value;
+    switch (String(normalizedValue || '').toLowerCase()) {
+        case 'top':
+            return 4;
         case 'ottimo':
-            return 2;
+            return 3;
         case 'neutro':
-            return 1;
+            return 2;
         case 'attento':
+            return 1;
+        case 'critico':
             return 0;
         default:
             return null;
     }
 }
 
+function getEvaluationEntry(rawValue) {
+    if (rawValue && typeof rawValue === 'object') {
+        return {
+            value: String(rawValue.value || '').toLowerCase(),
+            reason: String(rawValue.reason || ''),
+            date: String(rawValue.date || '')
+        };
+    }
+    return {
+        value: String(rawValue || '').toLowerCase(),
+        reason: '',
+        date: ''
+    };
+}
+
+function formatEvaluationDate(dateValue) {
+    if (!dateValue) return '';
+    const parts = String(dateValue).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return String(dateValue);
+    return `${String(parts[2]).padStart(2, '0')}/${String(parts[1]).padStart(2, '0')}/${parts[0]}`;
+}
+
+function getEvaluationDate(giorno) {
+    const dayOffsets = {
+        lunedi: 0,
+        martedi: 1,
+        mercoledi: 2,
+        giovedi: 3,
+        venerdi: 4
+    };
+    if (typeof getGrestWeekRange === 'function') {
+        const weekNumber = typeof getSelectedWeekNumber === 'function'
+            ? getSelectedWeekNumber()
+            : 1;
+        const date = new Date(getGrestWeekRange(weekNumber).start);
+        date.setDate(date.getDate() + (dayOffsets[giorno] ?? 0));
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    }
+    const today = new Date();
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+}
+
+function escapeEvaluationText(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 function getBehaviorMoodFromAverage(average) {
     if (average === null || Number.isNaN(average)) return 'neutral';
-    if (average >= 1.5) return 'happy';
-    if (average >= 0.75) return 'neutral';
+    if (average >= 3) return 'happy';
+    if (average >= 1.5) return 'neutral';
     return 'sad';
 }
 
@@ -1519,6 +1626,7 @@ function getBehaviorSummary(account) {
             mood: 'neutral',
             message: 'L’andamento sarà mostrato dopo la selezione dell’account.',
             average: null,
+            percentage: null,
             hasEvaluations: false
         };
     }
@@ -1534,42 +1642,106 @@ function getBehaviorSummary(account) {
         const fallbackMood = account.mood || account.umore || account.statoUmorismo || 'neutral';
         const fallbackMessage = account.behaviorMessage || account.statoUmorismo || 'Nessun avviso comportamentale.';
         return {
-            mood: fallbackMood.toString().toLowerCase().includes('ottimo') || fallbackMood.toString().toLowerCase().includes('happy') ? 'happy'
-                : fallbackMood.toString().toLowerCase().includes('attento') || fallbackMood.toString().toLowerCase().includes('attenzione') || fallbackMood.toString().toLowerCase().includes('problemi') ? 'sad'
+            mood: fallbackMood.toString().toLowerCase().includes('top') || fallbackMood.toString().toLowerCase().includes('ottimo') || fallbackMood.toString().toLowerCase().includes('happy') ? 'happy'
+                : fallbackMood.toString().toLowerCase().includes('attento') || fallbackMood.toString().toLowerCase().includes('critico') || fallbackMood.toString().toLowerCase().includes('attenzione') || fallbackMood.toString().toLowerCase().includes('problemi') ? 'sad'
                 : 'neutral',
             message: fallbackMessage,
             average: null,
+            percentage: null,
             hasEvaluations: false
         };
     }
 
     const average = scores.reduce((sum, score) => sum + score, 0) / scores.length;
-    const percentage = Math.round((average / 2) * 100);
-    const label = average >= 1.5 ? 'ottimo' : average >= 0.75 ? 'stabile' : 'attenzione';
+    const percentage = Math.round((average / 4) * 100);
+    const label = average >= 3.5 ? 'top' : average >= 2.5 ? 'ottimo' : average >= 1.5 ? 'stabile' : average >= 0.5 ? 'attenzione' : 'critico';
 
     return {
         mood: getBehaviorMoodFromAverage(average),
-        message: `Andamento comportamentale: media ${average.toFixed(1)}/2 (${percentage}% ${label}).`,
+        message: `Andamento comportamentale: (${percentage}% ${label}).`,
         average,
+        percentage,
         hasEvaluations: true
     };
 }
 
-function saveDailyEvaluation(animatoreId, giorno, value) {
+function saveDailyEvaluation(animatoreId, giorno, value, reason = '') {
     const evaluations = getStoredDailyEvaluations();
     const accountValues = evaluations[String(animatoreId)] || {};
 
     if (value) {
-        accountValues[giorno] = value;
+        const previousEntry = getEvaluationEntry(accountValues[giorno]);
+        accountValues[giorno] = {
+            value,
+            reason: value === 'attento' || value === 'critico'
+                ? String(reason || previousEntry.reason || '').trim()
+                : '',
+            date: getEvaluationDate(giorno)
+        };
     } else {
         delete accountValues[giorno];
     }
 
     evaluations[String(animatoreId)] = accountValues;
     saveStoredDailyEvaluations(evaluations);
+    pubblicaAggiornamentoSincronizzazione('valutazioni');
     window.dispatchEvent(new CustomEvent('grest-evaluations-updated', {
         detail: { animatoreId, giorno, value }
     }));
+}
+
+function renderBehaviorHistory(account) {
+    const behaviorCard = document.querySelector('.mood-card');
+    if (!behaviorCard) return;
+
+    let history = behaviorCard.querySelector('.behavior-history');
+    if (!history) {
+        history = document.createElement('details');
+        history.className = 'behavior-history';
+        behaviorCard.appendChild(history);
+    }
+
+    if (!account) {
+        history.hidden = true;
+        history.open = false;
+        history.innerHTML = '';
+        return;
+    }
+
+    const evaluations = getStoredDailyEvaluations();
+    const accountValues = evaluations[String(account.id)] || {};
+    const entries = Object.entries(accountValues)
+        .map(([giorno, rawValue]) => ({ giorno, ...getEvaluationEntry(rawValue) }))
+        .filter(entry => entry.value)
+        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+    if (!entries.length) {
+        history.hidden = true;
+        history.open = false;
+        history.innerHTML = '';
+        return;
+    }
+
+    history.hidden = false;
+    const evaluationLabels = {
+        top: '🔵 Top',
+        ottimo: '🟢 Ottimo',
+        neutro: '🟡 Neutro',
+        attento: '🟠 Attento',
+        critico: '🔴 Critico'
+    };
+    history.innerHTML = `
+        <summary>Visualizza valutazioni</summary>
+        <div class="behavior-history-list">
+            ${entries.map(entry => `
+                <p>
+                    <strong>${escapeEvaluationText(getItalianDayName(entry.giorno))}${entry.date ? ` - ${escapeEvaluationText(formatEvaluationDate(entry.date))}` : ''}: ${evaluationLabels[entry.value] || escapeEvaluationText(entry.value)}</strong>
+                    ${['attento', 'critico'].includes(entry.value) && entry.reason
+                        ? `<br><span class="behavior-attention-reason">${escapeEvaluationText(entry.reason)}</span>`
+                        : ''}
+                </p>
+            `).join('')}
+        </div>`;
 }
 
 /* =========================================================
@@ -1606,7 +1778,7 @@ async function caricaTuttiBambiniGrest() {
                 tipo: 'bambino'
             }));
 
-            console.log(`[squadra] Bambini caricati: ${bambiniCacheGrest.length}`);
+            console.debug("[squadra] Bambini caricati:", bambiniCacheGrest.length);
             return bambiniCacheGrest;
         } catch (err) {
             console.error('[squadra] Errore caricamento bambini:', err);
@@ -1657,7 +1829,8 @@ async function updateDashboard() {
         if (menuInfo) menuInfo.textContent = await getMenuTextForDate(date, null);
         if (allergyInfo) allergyInfo.textContent = '-';
         if (behaviorMessage) behaviorMessage.textContent = 'L’andamento sarà mostrato dopo la selezione dell’account.';
-        updateMoodDisplay(null);
+        renderBehaviorHistory(null);
+        updateBehaviorScale(null);
         return;
     }
 
@@ -1746,10 +1919,12 @@ async function updateDashboard() {
 
     const members = [...bambiniSquadra, ...animatoriSquadra];
 
-    console.log(
-        `[squadra] id="${squadraRaw}" nome="${squadraNome}" → ` +
-        `${animatoriSquadra.length} animatori, ${bambiniSquadra.length} bambini`,
-        { animatoriSquadra, bambiniSquadra }
+    console.debug(
+        "[squadra] Membri disponibili:",
+        animatoriSquadra.length,
+        "animatori e",
+        bambiniSquadra.length,
+        "bambini"
     );
 
     if (teamInfo) {
@@ -1781,8 +1956,9 @@ async function updateDashboard() {
     if (allergyInfo) allergyInfo.textContent = formatAllergies(account.allergie);
     const behaviorSummary = getBehaviorSummary(account);
     if (behaviorMessage) behaviorMessage.textContent = behaviorSummary.message;
+    renderBehaviorHistory(account);
 
-    updateMoodDisplay(account, behaviorSummary.mood);
+    updateBehaviorScale(behaviorSummary.percentage);
 
     if (typeof aggiornaInfoArbitraggioEGioco === 'function') {
         await aggiornaInfoArbitraggioEGioco(account, date);
@@ -1793,16 +1969,39 @@ async function updateDashboard() {
     }
 }
 
-function updateMoodDisplay(account, moodOverride = null) {
-    const mood = moodOverride || (account ? (account.mood || account.umore || account.statoUmorismo || 'neutral') : 'neutral');
-    const normalized = mood.toString().toLowerCase();
-    const activeMood = (normalized.includes('ottimo') || normalized.includes('happy')) ? 'happy'
-        : (normalized.includes('attento') || normalized.includes('sad') || normalized.includes('problemi') || normalized.includes('attenzione')) ? 'sad'
-        : 'neutral';
+function updateBehaviorScale(percentage) {
+    const scale = document.getElementById('behaviorScale');
+    const marker = document.getElementById('behaviorScaleMarker');
+    if (!scale || !marker) return;
 
-    document.querySelectorAll('.face-card').forEach(card => {
-        card.classList.toggle('active', card.dataset.mood === activeMood);
-    });
+    if (!Number.isFinite(percentage)) {
+        marker.hidden = true;
+        scale.setAttribute('aria-label', 'Scala da Critico a Top. Nessuna valutazione disponibile.');
+        return;
+    }
+
+    const boundedPercentage = Math.min(100, Math.max(0, percentage));
+    marker.style.left = `${boundedPercentage}%`;
+    marker.hidden = false;
+    scale.setAttribute(
+        'aria-label',
+        `Valutazione ${boundedPercentage}%. Critico a 0%, Neutro a 50%, Top a 100%.`
+    );
+}
+
+function aggiornaVistaValutazioni() {
+    const behaviorMessage = document.getElementById('behaviorMessage');
+    if (behaviorMessage) {
+        const account = getSelectedAccount();
+        const summary = getBehaviorSummary(account);
+        behaviorMessage.textContent = summary.message;
+        renderBehaviorHistory(account);
+        updateBehaviorScale(summary.percentage);
+    }
+
+    if (document.getElementById('registroValutazioniBody')) {
+        renderRegistroValutazioni(animatoriCorrenti);
+    }
 }
 
 function formatAllergies(allergies) {
@@ -1930,10 +2129,7 @@ async function aggiornaInfoArbitraggioEGioco(account, date) {
     // 3. RECUPERO MEMORIA LOCALE tramite la TUA funzione
     const assignment = typeof getLocalGameAssignment === 'function' ? getLocalGameAssignment(account) : null;
     
-    // LOG DIAGNOSTICI - Controlla la console!
-    console.log("--- DEBUG ARBITRAGGIO ---");
-    console.log("1. Account analizzato:", account.nome, account.cognome);
-    console.log("2. Assegnazione trovata in memoria:", assignment);
+    console.debug("[arbitraggio] Verifica assegnazione per l'account");
 
     let giocoAssegnato = null;
     let giornoAssegnatoPulito = null;
@@ -1943,13 +2139,12 @@ async function aggiornaInfoArbitraggioEGioco(account, date) {
         giornoAssegnatoPulito = pulisciStringa(assignment.day);
     }
 
-    console.log("3. Giorno del calendario (pulito):", giornoSelezionato);
-    console.log("4. Giorno assegnato in memoria (pulito):", giornoAssegnatoPulito);
-
     const eIlGiornoGiusto = (giornoAssegnatoPulito === giornoSelezionato);
-    console.log("5. È il giorno giusto?", eIlGiornoGiusto);
-    console.log("-------------------------");
-
+    console.debug("[arbitraggio] Giorni confrontati:", {
+        calendario: giornoSelezionato,
+        assegnato: giornoAssegnatoPulito,
+        corrisponde: eIlGiornoGiusto
+    });
     // 4. Match
     let gestisceMattina = false;
     let gestiscePomeriggio = false;
@@ -2160,9 +2355,8 @@ function caricaEParserizzaListaAttivita(testoTxt) {
                 });
             }
         });
-    
-        console.log("Catalogo attività caricato con successo:", catalogoAttivita);
-    
+        console.info("Catalogo attivita caricato:", Object.keys(catalogoAttivita).length, "categorie");
+
         // Aggiorna la lista visibile a schermo
         if (typeof popolaListaInterfaccia === 'function') {
             popolaListaInterfaccia();
@@ -2196,8 +2390,7 @@ function caricaEParserizzaAttivita(testoTxt) {
             });
         }
     });
-    
-    console.log("Attività caricate con successo:", listaAttivita);
+    console.info("Lista attivita caricata:", listaAttivita.length, "attivita");
 
     if (typeof popolaListaInterfaccia === 'function') {
         popolaListaInterfaccia();
@@ -2605,7 +2798,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fetch('testi/lista_attivita.txt')
             .then(res => res.ok ? res.text() : fetch('lista_attivita.txt').then(r => r.text()))
             .then(testo => caricaEParserizzaListaAttivita(testo))
-            .catch(err => console.log("Nessun file lista_attivita.txt trovato di default."));
+            .catch(error => console.warn("Lista attivita predefinita non trovata:", error));
     }
 });
 
@@ -3323,11 +3516,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         accountSelect.addEventListener('change', updateDashboard);
     }
 
-    window.addEventListener('grest-evaluations-updated', () => {
-        if (typeof updateDashboard === 'function') {
-            updateDashboard();
-        }
-    });
+    window.addEventListener('grest-evaluations-updated', aggiornaVistaValutazioni);
 
     inizializzaModalModifica();
 
@@ -3432,7 +3621,7 @@ function renderRegistroValutazioni(listaAnimatori) {
         tbody.innerHTML = listaAnimatori.map(animatore => {
             const nomeCompleto = `${animatore.nome || ''} ${animatore.cognome || ''}`.trim();
             const animatoreId = getAccountId(animatore);
-            const storedValue = evaluations[String(animatoreId)]?.[selectedEvaluationDay] || '';
+            const storedValue = getEvaluationEntry(evaluations[String(animatoreId)]?.[selectedEvaluationDay]).value;
             const classe = storedValue ? ` ${storedValue}` : '';
 
             return `
@@ -3441,9 +3630,11 @@ function renderRegistroValutazioni(listaAnimatori) {
                     <td>
                         <select class="valutazione-select${classe}" onchange="cambiaColoreValutazione(this, '${animatoreId}', '${selectedEvaluationDay}')">
                             <option value="" ${storedValue ? '' : 'selected'}>- Null -</option>
+                            <option value="top" ${storedValue === 'top' ? 'selected' : ''}>🔵 Top</option>
                             <option value="ottimo" ${storedValue === 'ottimo' ? 'selected' : ''}>🟢 Ottimo</option>
                             <option value="neutro" ${storedValue === 'neutro' ? 'selected' : ''}>🟡 Neutro</option>
-                            <option value="attento" ${storedValue === 'attento' ? 'selected' : ''}>🔴 Attento</option>
+                            <option value="attento" ${storedValue === 'attento' ? 'selected' : ''}>🟠 Attento</option>
+                            <option value="critico" ${storedValue === 'critico' ? 'selected' : ''}>🔴 Critico</option>
                         </select>
                     </td>
                 </tr>
@@ -3467,15 +3658,17 @@ function renderRegistroValutazioni(listaAnimatori) {
             const giorni = ['lunedi', 'martedi', 'mercoledi', 'giovedi', 'venerdi'];
 
             const celleGiorni = giorni.map(giorno => {
-                const storedValue = evaluations[String(animatoreId)]?.[giorno] || '';
+                const storedValue = getEvaluationEntry(evaluations[String(animatoreId)]?.[giorno]).value;
                 const classe = storedValue ? ` ${storedValue}` : '';
                 return `
                     <td>
                         <select class="valutazione-select${classe}" onchange="cambiaColoreValutazione(this, '${animatoreId}', '${giorno}')">
                             <option value="" ${storedValue ? '' : 'selected'}>- Null -</option>
+                            <option value="top" ${storedValue === 'top' ? 'selected' : ''}>🔵 Top</option>
                             <option value="ottimo" ${storedValue === 'ottimo' ? 'selected' : ''}>🟢 Ottimo</option>
                             <option value="neutro" ${storedValue === 'neutro' ? 'selected' : ''}>🟡 Neutro</option>
-                            <option value="attento" ${storedValue === 'attento' ? 'selected' : ''}>🔴 Attento</option>
+                            <option value="attento" ${storedValue === 'attento' ? 'selected' : ''}>🟠 Attento</option>
+                            <option value="critico" ${storedValue === 'critico' ? 'selected' : ''}>🔴 Critico</option>
                         </select>
                     </td>
                 `;
@@ -3497,20 +3690,99 @@ function renderRegistroValutazioni(listaAnimatori) {
 // 2. Funzione per aggiornare il colore del menu a tendina
 // ==========================================
 function cambiaColoreValutazione(selectElement, animatoreId, giorno) {
+    const nextValue = selectElement.value;
+    if (nextValue === 'attento' || nextValue === 'critico') {
+        const evaluations = getStoredDailyEvaluations();
+        const previousEntry = getEvaluationEntry(evaluations[String(animatoreId)]?.[giorno]);
+        apriMotivazioneValutazione(selectElement, animatoreId, giorno, nextValue, previousEntry.reason);
+        return;
+    }
+
     // Rimuove le classi di stato precedenti
-    selectElement.classList.remove('ottimo', 'neutro', 'attento');
+    selectElement.classList.remove('top', 'ottimo', 'neutro', 'attento', 'critico');
 
     // Aggiunge la classe corrispondente al valore selezionato
-    if (selectElement.value) {
-        selectElement.classList.add(selectElement.value);
+    if (nextValue) {
+        selectElement.classList.add(nextValue);
     }
 
-    saveDailyEvaluation(animatoreId, giorno, selectElement.value);
-    if (typeof updateDashboard === 'function') {
-        updateDashboard();
-    }
+    saveDailyEvaluation(animatoreId, giorno, nextValue);
 
-    console.log(`Valutazione per animatore ${animatoreId} (${giorno}): ${selectElement.value}`);
+    console.debug("Valutazione aggiornata:", { animatoreId, giorno, valore: nextValue });
+}
+
+function assicuraModalMotivazioneValutazione() {
+    let modal = document.getElementById('evaluationReasonModal');
+    if (modal) return modal;
+
+    const container = document.createElement('div');
+    container.innerHTML = `
+        <div id="evaluationReasonModal" class="modal-overlay" aria-hidden="true">
+            <section class="modal-box evaluation-reason-modal" role="dialog" aria-modal="true" aria-labelledby="evaluationReasonTitle">
+                <h2 id="evaluationReasonTitle" style="color: var(--accent)">Commento della valutazione</h2>
+                <p>Inserisci obbligatoriamente un commento per Attento o Critico.</p>
+                <div class="form-group">
+                    <label for="evaluationReasonInput">Commento</label>
+                    <textarea id="evaluationReasonInput" rows="5" maxlength="500" required></textarea>
+                </div>
+                <p id="evaluationReasonError" class="evaluation-reason-error" aria-live="polite"></p>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" id="cancelEvaluationReasonBtn">Annulla</button>
+                    <button type="button" class="btn-confirm" id="confirmEvaluationReasonBtn">Salva</button>
+                </div>
+            </section>
+        </div>`;
+    modal = container.firstElementChild;
+    document.body.appendChild(modal);
+    return modal;
+}
+
+function apriMotivazioneValutazione(selectElement, animatoreId, giorno, valore, reason) {
+    const modal = assicuraModalMotivazioneValutazione();
+    const input = document.getElementById('evaluationReasonInput');
+    const error = document.getElementById('evaluationReasonError');
+    modal.dataset.animatoreId = String(animatoreId);
+    modal.dataset.giorno = giorno;
+    modal.evaluationSelect = selectElement;
+
+    input.value = reason || '';
+    error.textContent = '';
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+
+    document.getElementById('cancelEvaluationReasonBtn').onclick = () => {
+        const evaluations = getStoredDailyEvaluations();
+        const previousValue = getEvaluationEntry(evaluations[String(animatoreId)]?.[giorno]).value;
+        selectElement.value = previousValue;
+        selectElement.classList.remove('top', 'ottimo', 'neutro', 'attento', 'critico');
+        if (previousValue) selectElement.classList.add(previousValue);
+        chiudiMotivazioneValutazione();
+    };
+
+    document.getElementById('confirmEvaluationReasonBtn').onclick = () => {
+        const motivation = input.value.trim();
+        if (!motivation) {
+            error.textContent = 'La motivazione è obbligatoria.';
+            input.focus();
+            return;
+        }
+
+        selectElement.value = valore;
+        selectElement.classList.remove('top', 'ottimo', 'neutro', 'attento', 'critico');
+        selectElement.classList.add(valore);
+        saveDailyEvaluation(animatoreId, giorno, valore, motivation);
+        chiudiMotivazioneValutazione();
+        console.debug("Valutazione aggiornata:", { animatoreId, giorno, valore });
+    };
+
+    setTimeout(() => input.focus(), 50);
+}
+
+function chiudiMotivazioneValutazione() {
+    const modal = document.getElementById('evaluationReasonModal');
+    if (!modal) return;
+    modal.classList.remove('active');
+    modal.setAttribute('aria-hidden', 'true');
 }
 
 function formattaDataMeteo(dateString, options) {
@@ -3974,7 +4246,7 @@ async function caricaSquadre() {
         .select('id_squadra, nome, numero_membri_tot, punteggio, piscina')
         .order('nome', { ascending: true });
 
-    console.log('SQUADRE →', { data, error }); // DEBUG temporaneo
+    console.debug("Squadre caricate:", data?.length ?? 0);
 
     if (error) {
         console.error('Errore caricamento squadre:', error);
@@ -4556,6 +4828,7 @@ async function salvaPresenzaAppello(idPersona, { presente, mensa, riconsegna } =
                     appelloPresenzeBambiniMap[id] = data;
                 }
             }
+            pubblicaAggiornamentoSincronizzazione('presenze');
 
             if (typeof mostraNotifica === 'function') {
                 mostraNotifica('Presenza aggiornata.', 'success');
@@ -4675,6 +4948,14 @@ async function caricaConteggiPresenze() {
     }
 }
 
+async function sincronizzaAppelloCorrente() {
+    const dataInput = document.getElementById('appelloDataInput');
+    if (!dataInput || appelloSaveQueues.size > 0) return;
+    const target = document.activeElement;
+    if (target?.matches?.('.appello-checkbox, .appello-riconsegna-input')) return;
+    await caricaAppello(parseDataAppello(dataInput.value));
+}
+
 /**
  * Avvia l'aggiornamento automatico dei conteggi:
  * 1) Realtime Supabase (istantaneo) se abilitato sulla tabella 'presenze'
@@ -4696,10 +4977,17 @@ function avviaAggiornamentoPresenze() {
             .channel('presenze-grest-realtime')
             .on('postgres_changes',
                 { event: '*', schema: 'public', table: 'presenze' },
-                () => caricaConteggiPresenze()
+                () => {
+                    caricaConteggiPresenze();
+                    sincronizzaAppelloCorrente();
+                }
             )
-            .subscribe((status) => {
-                console.log('Realtime presenze:', status);
+            .subscribe(status => {
+                if (status === 'SUBSCRIBED') {
+                    console.info('Realtime presenze attivo');
+                } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                    console.warn('Realtime presenze non disponibile:', status);
+                }
             });
     } catch (err) {
         console.warn('Realtime non disponibile, uso solo il polling:', err);
@@ -4707,7 +4995,10 @@ function avviaAggiornamentoPresenze() {
 
     // 2) Fallback polling
     if (presenzePollingTimer) clearInterval(presenzePollingTimer);
-    presenzePollingTimer = setInterval(caricaConteggiPresenze, PRESENZE_POLLING_MS);
+    presenzePollingTimer = setInterval(() => {
+        caricaConteggiPresenze();
+        sincronizzaAppelloCorrente();
+    }, PRESENZE_POLLING_MS);
 }
 
 // Avvia anche se la pagina viene ricaricata mentre l'admin è già sbloccato
@@ -4716,6 +5007,19 @@ document.addEventListener('DOMContentLoaded', () => {
         // Se la card esiste, prova subito (funziona anche senza login admin)
         avviaAggiornamentoPresenze();
     }
+});
+
+window.addEventListener('online', () => {
+    caricaConteggiPresenze();
+    sincronizzaAppelloCorrente();
+    sincronizzaSaborIncontro();
+});
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    caricaConteggiPresenze();
+    sincronizzaAppelloCorrente();
+    sincronizzaSaborIncontro();
 });
 
 async function registraNuovoBambino(event) {
@@ -5781,7 +6085,13 @@ function avviaSincronizzazioneSabor() {
                 { event: '*', schema: 'public', table: 'sabor_incontri' },
                 sincronizzaSaborIncontro
             )
-            .subscribe(status => console.log('Realtime incontri sabato:', status));
+            .subscribe(status => {
+                if (status === 'SUBSCRIBED') {
+                    console.info('Realtime incontri sabato attivo');
+                } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                    console.warn('Realtime incontri sabato non disponibile:', status);
+                }
+            });
     } catch (error) {
         console.warn('Realtime sabato non disponibile; resta attivo il polling.', error);
     }
@@ -5860,6 +6170,7 @@ async function salvaSaborMerenda() {
                 saborCampiModificati.delete(nomeCampo);
             }
         }
+        pubblicaAggiornamentoSincronizzazione('sabor');
         await sincronizzaSaborIncontro();
         messaggio.textContent = saborCampiModificati.size ? 'Salvataggio...' : 'Salvato.';
     } catch (error) {
