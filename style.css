@@ -2288,7 +2288,7 @@ input[type="password"]::placeholder {
 .sabor-weather-card {
     width: 100%;
     max-width: none;
-    margin-top: 20px;
+    margin-top: 4px;
 }
 
 .sabor-weather-card .weather-header h2 {
@@ -4647,7 +4647,6 @@ body.sabor-theme #avvisoAutore {
   color: #f3efff;
   font: inherit;
 }
-
 body.sabor-theme .sabor-table { background: #150d2e; }
 body.sabor-theme .sabor-th-nome,
 body.sabor-theme .sabor-th-origine,
@@ -4736,6 +4735,11 @@ body.sabor-theme .sabor-avviso-admin-meta {
 }
 body.sabor-theme .sabor-avviso-admin-meta time { color: #c9bfff; font-size: 0.85rem; }
 body.sabor-theme #saborAdminAvvisiList { display: grid; gap: 12px; margin-top: 20px; }
+body.sabor-theme .avvisi-grid .avviso-item {
+  border-color: rgba(139, 123, 240, 0.22);
+  border-left-color: #8b7bf0;
+  background: rgba(139, 123, 240, 0.12);
+}
 body.sabor-theme #saborAdminAvvisiList .avviso-item {
   padding: 14px;
   border-left: 4px solid #8b7bf0;
@@ -4770,7 +4774,7 @@ body.sabor-theme .sabor-tab-btn { min-height: 48px; padding: 10px 18px; font-siz
   body.sabor-theme .sabor-snack-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body.sabor-theme .sabor-merenda-view-grid { grid-template-columns: 1fr; }
   body.sabor-theme .sabor-admin-wide { grid-column: auto; }
-  body.sabor-theme .sabor-weather-card { padding: 18px 14px; }
+  body.sabor-theme .sabor-weather-card { padding: 18px 14px; margin-top: 10px; }
   body.sabor-theme .sabor-weather-card .weather-header { align-items: center; flex-direction: row; }
   body.sabor-theme .sabor-day-picker { width: 100%; justify-content: space-between; }
   body.sabor-theme .sabor-day-input { max-width: 65%; }
