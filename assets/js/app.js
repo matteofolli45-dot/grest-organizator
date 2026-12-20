@@ -139,17 +139,13 @@ function mostraNotifica(messaggio, tipo = 'success') {
     }, 3000);
 }
 
-// Carica il file attivita.txt all'avvio (usa 'testi/attivita.txt' se è nella cartella testi)
-fetch('testi/lista_attivita.txt')
+// Carica il file attività condiviso all'avvio.
+fetch('../../data/lista_attivita.txt')
     .then(response => {
-        if (!response.ok) {
-            // Prova a cercarlo nella root principale se non è in testi/
-            return fetch('lista_attivita.txt');
-        }
+        if (!response.ok) throw new Error("File lista_attivita.txt non trovato");
         return response;
     })
     .then(response => {
-        if (!response.ok) throw new Error("File lista_attivita.txt non trovato");
         return response.text();
     })
     .then(testo => {
@@ -162,13 +158,12 @@ fetch('testi/lista_attivita.txt')
     .catch(err => console.error("Errore nel caricamento di lista_attivita.txt:", err));
 
     // Carica il catalogo di base all'avvio
-fetch('testi/lista_attivita.txt')
+fetch('../../data/lista_attivita.txt')
     .then(response => {
-        if (!response.ok) return fetch('lista_attivita.txt');
+        if (!response.ok) throw new Error("File lista_attivita.txt non trovato");
         return response;
     })
     .then(response => {
-        if (!response.ok) throw new Error("File lista_attivita.txt non trovato");
         return response.text();
     })
     .then(testo => {
@@ -1366,7 +1361,7 @@ function confermaPasswordAccount(event) {
         } catch (e) { console.error(e); }
 
         // Reindirizza alla pagina principale con l'ID selezionato
-        window.location.href = `index.html?selectedAccountId=${accountId}`;
+        window.location.href = `../grest/index.html?selectedAccountId=${accountId}`;
     } else {
         if (errDiv) {
             errDiv.style.display = 'block';
@@ -2028,7 +2023,7 @@ async function getMenuForDate(date) {
 
     try {
         // 3. Legge il file di testo (assicurati che il percorso sia corretto)
-        const response = await fetch('testi/mensa.txt'); 
+        const response = await fetch('../../data/mensa.txt');
         
         if (!response.ok) {
             throw new Error(`Impossibile leggere il file: ${response.statusText}`);
@@ -2240,7 +2235,7 @@ async function getMenuTextForDate(date, account = null) {
     }
 
     try {
-        const response = await fetch('testi/mensa.txt');
+        const response = await fetch('../../data/mensa.txt');
         if (!response.ok) throw new Error('File non trovato');
         const testo = await response.text();
         const menuDalFile = selezionaMenuPerData(testo, date);
@@ -2798,8 +2793,11 @@ document.addEventListener('DOMContentLoaded', () => {
         caricaEParserizzaListaAttivita(salvato);
     } else {
         // Altrimenti prova a caricare il file di default dal server
-        fetch('testi/lista_attivita.txt')
-            .then(res => res.ok ? res.text() : fetch('lista_attivita.txt').then(r => r.text()))
+        fetch('../../data/lista_attivita.txt')
+            .then(res => {
+                if (!res.ok) throw new Error('File lista_attivita.txt non trovato');
+                return res.text();
+            })
             .then(testo => caricaEParserizzaListaAttivita(testo))
             .catch(error => console.warn("Lista attivita predefinita non trovata:", error));
     }
@@ -3043,10 +3041,10 @@ function aggiornaAttivitaDelGiorno() {
     const selectedDate = inputDate ? parseDateValue(inputDate.value) || new Date() : new Date();
 
     if (document.getElementById('mattinaText')) {
-        caricaAttivitaDaFile('testi/lista_attivita.txt', 'mattinaText', 'Mattina', selectedDate);
+        caricaAttivitaDaFile('../../data/lista_attivita.txt', 'mattinaText', 'Mattina', selectedDate);
     }
     if (document.getElementById('pomeriggioText')) {
-        caricaAttivitaDaFile('testi/lista_attivita.txt', 'pomeriggioText', 'Pomeriggio', selectedDate);
+        caricaAttivitaDaFile('../../data/lista_attivita.txt', 'pomeriggioText', 'Pomeriggio', selectedDate);
     }
     // Trova l'ID dell'animatore attualmente selezionato nella tendina
     const idSelezionato = document.getElementById('accountSelect') ? document.getElementById('accountSelect').value : null;
@@ -3139,7 +3137,7 @@ function caricaBadgeAutoreAvvisi() {
         autoreDisplay.textContent = nominativo;
         autoreDisplay.style.color = 'var(--accent, #4ecdc4)';
     } else {
-        autoreDisplay.innerHTML = '<span class="avviso-account-warning">Nessun account selezionato! <a class="avviso-account-link" href="selezione_account.html">Selezionalo qui</a></span>';
+        autoreDisplay.innerHTML = '<span class="avviso-account-warning">Nessun account selezionato! <a class="avviso-account-link" href="../grest/selezione_account.html">Selezionalo qui</a></span>';
     }
 }
 
@@ -3155,7 +3153,7 @@ async function inviaNuovoAvviso() {
 
     if (!isSabor && !autore) {
         alert("Devi prima selezionare il tuo account per poter inviare un avviso!");
-        window.location.href = 'selezione_account.html';
+        window.location.href = '../grest/selezione_account.html';
         return;
     }
 
@@ -5538,7 +5536,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (hasPreviousPage) {
                 history.back();
             } else {
-                location.href = 'iscrizione_grest.html';
+                location.href = '../grest/iscrizione_grest.html';
             }
         });
     }

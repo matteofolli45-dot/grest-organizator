@@ -2,14 +2,14 @@
   "name": "Grest Organizator",
   "short_name": "Grest",
   "description": "Attività e avvisi del GREST e del Sabato Oratorio",
-  "start_url": "./index.html",
+  "start_url": "./pages/grest/index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0b0a0b",
   "theme_color": "#0b0a0b",
   "icons": [
     {
-      "src": "./icons/grest-icon.svg",
+      "src": "./assets/icons/grest-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

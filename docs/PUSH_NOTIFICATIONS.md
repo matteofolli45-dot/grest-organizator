@@ -49,7 +49,7 @@ Il browser deve supportare Web Push e il sito deve essere servito su HTTPS. Su i
    select vault.create_secret('<lo stesso PUSH_WEBHOOK_SECRET>', 'push_webhook_secret');
    ```
 
-   Esegui `supabase/migrations/20261124182000_web_push_notifications.sql` se la configurazione push iniziale non è ancora stata applicata, poi `supabase/migrations/20261124193000_push_manager_and_lunch.sql`. In alternativa usa `supabase db push` se il progetto è già gestito con le migrazioni Supabase.
+   Esegui `../supabase/migrations/20261124182000_web_push_notifications.sql` se la configurazione push iniziale non è ancora stata applicata, poi `../supabase/migrations/20261124193000_push_manager_and_lunch.sql`. In alternativa usa `supabase db push` se il progetto è già gestito con le migrazioni Supabase.
 
 5. Dopo aver applicato le migrazioni, distribuisci la funzione aggiornata:
 

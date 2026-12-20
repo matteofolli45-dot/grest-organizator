@@ -9,9 +9,9 @@ self.addEventListener('push', event => {
     const title = payload.title || 'Grest Organizator';
     const options = {
         body: payload.body || 'Ci sono nuovi aggiornamenti.',
-        icon: './icons/grest-icon.svg',
-        badge: './icons/grest-icon.svg',
-        data: { url: payload.url || './index.html' }
+        icon: './assets/icons/grest-icon.svg',
+        badge: './assets/icons/grest-icon.svg',
+        data: { url: payload.url || './pages/grest/index.html' }
     };
 
     event.waitUntil(self.registration.showNotification(title, options));
@@ -19,12 +19,12 @@ self.addEventListener('push', event => {
 
 self.addEventListener('notificationclick', event => {
     event.notification.close();
-    const requestedUrl = new URL(event.notification.data?.url || './index.html', self.registration.scope);
+    const requestedUrl = new URL(event.notification.data?.url || './pages/grest/index.html', self.registration.scope);
     const scopeUrl = new URL(self.registration.scope);
     const targetUrl = requestedUrl.origin === scopeUrl.origin &&
         requestedUrl.pathname.startsWith(scopeUrl.pathname)
         ? requestedUrl.href
-        : new URL('./index.html', scopeUrl).href;
+        : new URL('./pages/grest/index.html', scopeUrl).href;
 
     event.waitUntil((async () => {
         const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
