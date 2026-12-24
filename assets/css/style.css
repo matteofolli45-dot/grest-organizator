@@ -3920,8 +3920,16 @@ body {
     grid-template-columns: repeat(2, 1fr);
     gap: 20px;
 }
+.scelta-progetto-grid1{
+    display: grid;
+    grid-template-columns: repeat(1, 1fr);
+    gap: 20px;
+    justify-items: center;
+}
+.scelta-progetto-grid1 .scelta-progetto-card { width: 100%; max-width: 370px; }
 @media (max-width: 600px) {
     .scelta-progetto-grid { grid-template-columns: 1fr; }
+    .scelta-progetto-grid1 { grid-template-columns: 1fr; }
 }
 .scelta-progetto-card {
     display: flex;
@@ -3948,10 +3956,17 @@ body {
 .scelta-progetto-sabor .scelta-progetto-titolo { color: #8b7bf0; }
 .scelta-progetto-sabor .scelta-progetto-desc { color: #d6d0f5; }
 .scelta-progetto-sabor:hover { border-color: #8b7bf0; }
+
+.scelta-progetto-eventi { background: #1c2a3e; border-color: #4a6b91; }
+.scelta-progetto-eventi .scelta-progetto-titolo { color: #5b91ff; }
+.scelta-progetto-eventi .scelta-progetto-desc { color: #d6e0f5; }
+.scelta-progetto-eventi:hover { border-color: #5b91ff; }
+
 .scelta-progetto-merenda { background: #241a4d; border-color: #5b4a91; }
 .scelta-progetto-merenda .scelta-progetto-titolo { color: #c6bbff; }
 .scelta-progetto-merenda .scelta-progetto-desc { color: #d6d0f5; }
 .scelta-progetto-merenda:hover { border-color: #c6bbff; }
+
 .scelta-progetto-guide-link {
   display: inline-block;
   margin-top: 24px;
