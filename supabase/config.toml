@@ -1,2 +1,5 @@
 [functions.push-notifications]
 verify_jwt = false
+
+[functions.manage-event-dates]
+verify_jwt = false
