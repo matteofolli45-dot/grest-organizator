@@ -366,7 +366,7 @@
         let publicKey;
         try {
             [registration, { publicKey }] = await Promise.all([
-                navigator.serviceWorker.register('./service-worker.js'),
+                navigator.serviceWorker.register('../../service-worker.js'),
                 invokePushFunction('get-public-key')
             ]);
         } catch (error) {

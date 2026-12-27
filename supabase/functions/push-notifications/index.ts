@@ -89,7 +89,7 @@ function toPushMessage(table: string, record: Record<string, unknown>, operation
         return {
             title: operation === "UPDATE" ? "Programmazione GREST aggiornata" : "Nuova attività GREST",
             body: truncate(details) || "È stata aggiornata la programmazione.",
-            url: "./index.html",
+            url: "./pages/grest/index.html",
             category: "grestActivities"
         };
     }
@@ -103,7 +103,7 @@ function toPushMessage(table: string, record: Record<string, unknown>, operation
                 ? "Incontro Sabato Oratorio aggiornato"
                 : "Nuovo incontro Sabato Oratorio",
             body: truncate(details) || "È stato pubblicato un nuovo incontro.",
-            url: "./sabato_oratorio.html",
+            url: "./pages/sabor/sabato_oratorio.html",
             category: "saborActivities"
         };
     }
@@ -113,7 +113,7 @@ function toPushMessage(table: string, record: Record<string, unknown>, operation
         return {
             title: isSabor ? "Nuovo avviso Sabato Oratorio" : "Nuovo avviso GREST",
             body: truncate(record.testo) || "È stato pubblicato un nuovo avviso.",
-            url: isSabor ? "./avvisi_sabor.html" : "./avvisi_grest.html",
+            url: isSabor ? "./pages/sabor/avvisi_sabor.html" : "./pages/grest/avvisi_grest.html",
             category: isSabor ? "saborNotices" : "grestNotices"
         };
     }
@@ -125,7 +125,7 @@ function toPushMessage(table: string, record: Record<string, unknown>, operation
         return {
             title: "Gioco assegnato",
             body: `${record.nome_gioco} · ${record.giorno_gioco}`,
-            url: "./index.html",
+            url: "./pages/grest/index.html",
             category: "grestManager",
             targetAnimatorId: record.id_animatore
         };
@@ -248,7 +248,7 @@ async function notifyAssignedGameManagers(record: Record<string, unknown>, opera
         .map((manager: GameManagerRow) => deliverPush({
             title: operation === "UPDATE" ? "Gioco GREST aggiornato" : "Gioco GREST programmato",
             body: activityBody,
-            url: "./index.html",
+            url: "./pages/grest/index.html",
             category: "grestManager",
             targetAnimatorId: manager.id_animatore
         }, manager.id_animatore, "grestActivities")));
@@ -320,7 +320,7 @@ async function sendLunchDigest() {
     return await deliverPush({
         title: "Totale persone a mensa",
         body: `Oggi sono previste ${count || 0} persone a mensa.`,
-        url: "./appello.html",
+        url: "./pages/grest/appello.html",
         category: "grestLunchCount"
     });
 }
