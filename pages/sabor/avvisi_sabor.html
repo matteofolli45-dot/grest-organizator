@@ -12,35 +12,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="../../assets/css/style.css">
     <link rel="stylesheet" href="../../assets/css/push-notifications.css">
-    <style>
-        .avvisi-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-            margin-top: 15px;
-        }
-
-        @media (max-width: 768px) {
-            .avvisi-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .avviso-item {
-            background: rgba(255, 255, 255, 0.05);
-            border-left: 4px solid var(--accent, #8b7bf0);
-            padding: 10px 14px;
-            margin-bottom: 10px;
-            border-radius: 6px;
-        }
-
-        .avviso-data {
-            font-size: 0.75em;
-            color: #c9bfff;
-            display: block;
-            margin-bottom: 4px;
-        }
-    </style>
 </head>
 <body class="sabor-theme">
     <div class="container sabor-page-container">
@@ -58,33 +29,33 @@
 
         <div class="avvisi-grid">
             <div class="avvisi-col-left">
-                <div class="card" style="margin-bottom: 20px;">
+                <div class="card avvisi-card">
                     <h3>Avvisi Odierni</h3>
                     <div id="avvisiOdierniContent">
-                        <p style="color: #999;">Nessun avviso per oggi.</p>
+                        <p class="avvisi-empty avvisi-empty-muted">Nessun avviso per oggi.</p>
                     </div>
                 </div>
 
-                <div class="card">
+                <div class="card avvisi-form-card">
                     <h4>Nuovo Avviso</h4>
-                    <div style="margin-bottom: 12px; font-size: 0.9em; color: #ddd2ff;">
+                    <div class="avvisi-author-field">
                         <label for="avvisoAutore">Pubblica come</label>
-                        <select id="avvisoAutore" style="display: block; width: 100%; margin-top: 6px;">
+                        <select id="avvisoAutore">
                             <option value="Animatore">Animatore</option>
                             <option value="Catechista">Catechista</option>
                         </select>
-                        <span style="display: block; margin-top: 6px; font-size: 0.8em; color: #aaa;">Per avvisi personali: nome e cognome - avviso</span>
+                        <span class="avvisi-author-hint">Per avvisi personali: nome e cognome - avviso</span>
                     </div>
-                    <textarea id="avvisoInput" placeholder="Scrivi il tuo avviso qui..." style="width: 100%; height: 75px; padding: 10px; margin-bottom: 10px; border-radius: 8px; border: 1px solid #4a3a7a; background: #241a4d; color: #f3efff; font-family: inherit; resize: none;"></textarea>
-                    <button id="refreshButton" type="button" style="background: var(--accent, #8b7bf0); color: white; padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%;">Invia Avviso</button>
+                    <textarea id="avvisoInput" class="avviso-input" placeholder="Scrivi il tuo avviso qui..."></textarea>
+                    <button id="refreshButton" class="avviso-submit" type="button">Invia Avviso</button>
                 </div>
             </div>
 
             <div class="avvisi-col-right">
-                <div class="card" style="height: 100%;">
+                <div class="card avvisi-card avvisi-history-card">
                     <h3>Storico Avvisi</h3>
-                    <div id="avvisiStoricoContent" style="max-height: 500px; overflow-y: auto; margin-top: 10px;">
-                        <p style="color: #999;">Nessun avviso nel registro.</p>
+                    <div id="avvisiStoricoContent" class="avvisi-history-content">
+                        <p class="avvisi-empty avvisi-empty-muted">Nessun avviso nel registro.</p>
                     </div>
                 </div>
             </div>

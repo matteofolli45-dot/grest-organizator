@@ -9,20 +9,12 @@
     <meta name="apple-mobile-web-app-title" content="Grest">
     <link rel="manifest" href="../../manifest.webmanifest">
     <title>Grest Organizator - Pagina Principale</title>
-    <script>
-        try {
-            if (localStorage.getItem('grest_guida_iniziale_letta') !== '1') {
-                window.location.replace('../comune/guida_iniziale.html');
-            }
-        } catch (error) {
-            console.warn('Memoria del browser non disponibile: apertura diretta della pagina principale.', error);
-        }
-    </script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="../../assets/css/style.css">
     <link rel="stylesheet" href="../../assets/css/push-notifications.css">
+    <script src="../../assets/js/app.js" defer></script>
 </head>
-<body>
+<body data-app-page="grest-home">
 
     <section class="grest-launch-screen" id="grestLaunchScreen" role="dialog" aria-modal="true" aria-labelledby="grestLaunchTitle" hidden>
         <div class="grest-launch-card">
@@ -117,9 +109,9 @@
                     <form id="formCambiaPassword" onsubmit="eseguiCambioPassword(event)">
 
                         <!-- Mostra il nome dell'animatore loggato -->
-                        <div class="form-group" style="text-align: center; margin-bottom: 15px;">
-                            <span style="color: #666; font-size: 0.9rem;">Account:</span><br>
-                            <strong id="nomeAnimatoreLoggato" style="font-size: 1.1rem; color: var(--accent);">-</strong>
+                        <div class="form-group password-account">
+                            <span class="password-account-label">Account:</span><br>
+                            <strong id="nomeAnimatoreLoggato" class="password-account-name">-</strong>
                         </div>
 
                         <div class="form-group">
@@ -162,23 +154,6 @@
         </div>
     </div>
 
-    <script src="../../assets/js/app.js"></script>
-    <script>
-        if (new URLSearchParams(window.location.search).get('from') === 'scelta_progetto') {
-            const launchScreen = document.getElementById('grestLaunchScreen');
-            const app = document.getElementById('grestHomeApp');
-            launchScreen.hidden = false;
-            app.inert = true;
-            app.setAttribute('aria-hidden', 'true');
-            document.getElementById('grestLaunchContinue').addEventListener('click', () => {
-                launchScreen.hidden = true;
-                app.inert = false;
-                app.removeAttribute('aria-hidden');
-                const menuToggle = app.querySelector('#menuToggle');
-                if (menuToggle) menuToggle.focus();
-            });
-        }
-    </script>
     <script src="../../assets/js/push-notifications.js"></script>
 </body>
 </html>

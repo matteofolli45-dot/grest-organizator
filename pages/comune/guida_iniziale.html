@@ -7,7 +7,7 @@
     <title>Guida iniziale - Grest Organizator</title>
     <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body class="sabor-theme guida-iniziale-body">
+<body class="guida-iniziale-body" data-app-page="initial-guide">
     <main class="guida-iniziale">
         <header class="guida-header">
             <p class="guida-kicker">GREST ORGANIZATOR</p>
@@ -55,8 +55,8 @@
 
         <section class="guida-section">
             <h2>Come usare l'app senza confusione</h2>
-            <p class="guida-intro" style="margin-bottom: 0;">In ogni pagina il compito principale è sempre chiaro: alcune servono per raccogliere dati, altre per controllare la situazione, altre ancora per gestire le persone e i messaggi. Se ti senti in difficoltà, basta fare tre cose: verificare la data, leggere il messaggio accanto al campo e controllare che l'azione che stai facendo sia quella giusta per il modulo selezionato.</p>
-            <ul class="guida-project" style="padding-left: 22px; margin-top: 12px;">
+            <p class="guida-intro guida-intro-compact">In ogni pagina il compito principale è sempre chiaro: alcune servono per raccogliere dati, altre per controllare la situazione, altre ancora per gestire le persone e i messaggi. Se ti senti in difficoltà, basta fare tre cose: verificare la data, leggere il messaggio accanto al campo e controllare che l'azione che stai facendo sia quella giusta per il modulo selezionato.</p>
+            <ul class="guida-project guida-project-list">
                 <li><strong>Se sei animatore:</strong> usa la pagina giusta per vedere i dati della giornata, registrare le presenze e controllare i dettagli dell'appello.</li>
                 <li><strong>Se sei amministratore:</strong> puoi gestire le informazioni più importanti, coordinare il lavoro e controllare la struttura delle attività.</li>
                 <li><strong>Se gestisci la merenda:</strong> fai attenzione a celiaci, intolleranze e richieste speciali per evitare problemi e preparare il corretto quantitativo.</li>
@@ -84,15 +84,6 @@
             <button type="button" class="guida-continue" id="guidaContinuaBtn">Ho capito, scegli progetto</button>
         </footer>
     </main>
-    <script>
-        document.getElementById('guidaContinuaBtn').addEventListener('click', () => {
-            try {
-                localStorage.setItem('grest_guida_iniziale_letta', '1');
-            } catch (error) {
-                console.warn('Memoria locale non disponibile; la guida potrebbe riapparire alla prossima visita.', error);
-            }
-            window.location.replace('scelta_progetto.html');
-        });
-    </script>
+    <script src="../../assets/js/app.js"></script>
 </body>
 </html>

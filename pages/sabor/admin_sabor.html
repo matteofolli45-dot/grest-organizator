@@ -37,7 +37,7 @@
                 </label>
                 <label class="sabor-form-row sabor-admin-wide">
                     <span>Descrizione</span>
-                    <textarea id="saborDescrizioneInput" rows="2" style="resize: none;"></textarea>
+                    <textarea id="saborDescrizioneInput" class="sabor-no-resize" rows="2"></textarea>
                 </label>
                 <label class="sabor-form-row">
                     <span>Tipo responsabile</span>
@@ -53,7 +53,7 @@
                         <button type="button" id="saborAddResponsabileBtn" class="sabor-mini-btn">+ Aggiungi altro animatore</button>
                     </div>
                 </label>
-                <label class="sabor-form-row" id="saborResponsabileNomeRow" style="display:none;">
+                <label class="sabor-form-row hidden" id="saborResponsabileNomeRow">
                     <span>Nome catechista</span>
                     <input type="text" id="saborResponsabileNomeInput" placeholder="Nome e cognome">
                 </label>
@@ -89,7 +89,7 @@
                 </div>
                 <label class="sabor-form-row" for="saborAdminAvvisoInput">
                     <span>Nuovo avviso pubblicato come Admin</span>
-                    <textarea id="saborAdminAvvisoInput" rows="3" placeholder="Scrivi un avviso per il Sabato Oratorio" style="resize: none;"></textarea>
+                    <textarea id="saborAdminAvvisoInput" class="sabor-no-resize" rows="3" placeholder="Scrivi un avviso per il Sabato Oratorio"></textarea>
                 </label><br>
                 <button type="button" class="button sabor-primary-action" id="saborAdminAvvisoBtn">Pubblica avviso</button>
                 <div id="saborAdminAvvisiList" aria-live="polite"></div>

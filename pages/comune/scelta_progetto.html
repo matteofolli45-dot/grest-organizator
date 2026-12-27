@@ -3,21 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0b0a0b">
+    <meta name="theme-color" content="#0f1118">
     <title>Grest Organizator - Scegli progetto</title>
-    <script>
-        try {
-            if (localStorage.getItem('grest_guida_iniziale_letta') !== '1') {
-                window.location.replace('guida_iniziale.html');
-            }
-        } catch (error) {
-            console.warn('Memoria del browser non disponibile: apertura diretta della scelta progetto.', error);
-        }
-    </script>
     <link rel="stylesheet" href="../../assets/css/style.css">
+    <script src="../../assets/js/app.js" defer></script>
 </head>
-<body class="scelta-progetto-body">
-    <div class="container scelta-progetto-container">
+<body class="scelta-progetto-body" data-app-page="project-selection">
+    <div class="scelta-progetto-container">
         <h1>Cosa vuoi gestire?</h1>
         <p class="scelta-progetto-sub">Scegli il contesto per continuare.</p>
 
@@ -33,9 +25,7 @@
                 <span class="scelta-progetto-titolo">Sabato Oratorio</span>
                 <span class="scelta-progetto-desc">Incontri del sabato post-catechismo</span>
             </a>
-        </div>
 
-        <div class="scelta-progetto-grid1">
             <a href="eventi/scelta_evento.html" class="scelta-progetto-card scelta-progetto-eventi">
                 <span class="scelta-progetto-icon">🎉📅</span>
                 <span class="scelta-progetto-titolo">Eventi</span>

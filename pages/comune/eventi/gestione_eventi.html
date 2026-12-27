@@ -4,22 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gestione eventi</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;padding:24px 14px;background:#0d0b0b;color:#eee;font-family:Arial,Helvetica,sans-serif}
-main{max-width:520px;margin:auto;text-align:center}
-h1{color:#f0933c}
-form{display:grid;gap:10px}
-input,select,button{font:inherit;min-height:46px;padding:10px;border-radius:10px;border:1px solid #47638c;background:#1f2a3d;color:#eee;width:100%;color-scheme:dark}
-#accesso{max-width:360px;margin:40px auto}
-li{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0;text-align:left}
-ul{padding:0}
-li button{width:auto}
-a{color:#c9bdf5}
-[hidden]{display:none!important}
-</style>
+<link rel="stylesheet" href="../../../assets/css/style.css">
 </head>
-<body>
+<body class="event-date-admin-page" data-app-page="event-date-admin">
+<a class="event-back-link" href="scelta_evento.html" aria-label="Torna alla scelta evento" title="Torna alla scelta evento">
+  <span aria-hidden="true">←</span>
+</a>
 <form id="accesso">
   <label for="password">Password condivisa</label>
   <input id="password" type="password" autocomplete="current-password" required>
@@ -40,75 +30,9 @@ a{color:#c9bdf5}
     <ul id="lista"></ul>
   </section>
   <p id="messaggio" role="status"></p>
-  <p><a href="scelta_evento.html">Torna alla scelta evento</a></p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="../../../assets/js/supabase-config.js"></script>
-<script>
-const $ = id => document.getElementById(id);
-const nomi = { giropizza: 'Giropizza', pranzo: 'Pranzo in oratorio' };
-let passwordAccesso = '';
-async function carica() {
-  const { data, error } = await db.from('eventi_date').select('*').order('data');
-  if (error) { $('messaggio').textContent = 'Impossibile leggere le date: ' + error.message; return; }
-  $('lista').replaceChildren(...data.map(d => {
-    const li = document.createElement('li');
-    const testo = document.createElement('span');
-    testo.textContent = d.data.split('-').reverse().join('/') + ', ' + nomi[d.evento];
-    li.append(testo);
-    const via = document.createElement('button');
-    via.textContent = 'Elimina';
-    via.onclick = () => confirm('Eliminare questa data?') && salva('delete', d.evento, d.data);
-    li.append(via);
-    return li;
-  }));
-  if (!data.length) $('lista').textContent = 'Nessuna data programmata.';
-}
-async function salva(azione, evento, data) {
-  const { error } = await db.functions.invoke('manage-event-dates', {
-    body: { action: azione, evento, data, password: passwordAccesso }
-  });
-  if (error) {
-    if (error.context?.status === 401) {
-      passwordAccesso = '';
-      $('main').hidden = true;
-      $('accesso').hidden = false;
-      $('errore').textContent = 'Password errata o scaduta.';
-    } else {
-      $('messaggio').textContent = 'Operazione non riuscita: ' + error.message;
-    }
-    return;
-  }
-  $('messaggio').textContent = azione === 'insert' ? 'Salvato per tutti.' : 'Data eliminata.';
-  carica();
-}
-$('nuovo').onsubmit = e => {
-  e.preventDefault();
-  salva('insert', $('evento').value, $('data').value);
-};
-async function accedi(e) {
-  e.preventDefault();
-  const password = $('password').value;
-  const { error } = await db.functions.invoke('manage-event-dates', {
-    body: { action: 'verify', password }
-  });
-  if (error) {
-    const status = error.context?.status;
-    $('errore').textContent = status === 401
-      ? 'Password errata.'
-      : status === 503
-        ? 'Password non configurata: aggiungi EVENTS_ADMIN_PASSWORD nelle Edge Function Secrets di Supabase.'
-      : 'Accesso non disponibile: ' + error.message;
-    return;
-  }
-  passwordAccesso = password;
-  $('errore').textContent = '';
-  $('password').value = '';
-  $('accesso').hidden = true;
-  $('main').hidden = false;
-  carica();
-}
-$('accesso').onsubmit = accedi;
-</script>
+<script src="../../../assets/js/app.js"></script>
 </body>
 </html>

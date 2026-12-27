@@ -37,7 +37,7 @@
     </div>
 
     <!-- Contenuto Admin principale -->
-    <div class="container" id="adminContent" style="display: none;">
+    <div class="container admin-content-hidden" id="adminContent">
         <h1>Gestione GREST <span class="current-year"></span></h1></br>
         
         <div class="admin-grid">
@@ -242,17 +242,17 @@
             <p>Seleziona le squadre che andranno in piscina nel giorno selezionato:</p>
                 
             <!-- Selezione Giorno della Settimana -->
-            <div style="margin-bottom: 15px;">
-                <label><strong style="color: var(--accent);">Seleziona Giorno:</strong></label>
-                <select id="piscinaGiorno" onchange="caricaTurniPiscinaPerGiorno(this.value)" style="padding: 5px; max-width: 25%; margin-left: 70px;">
+            <div class="admin-pool-day">
+                <label><strong class="admin-accent">Seleziona Giorno:</strong></label>
+                <select id="piscinaGiorno" class="admin-pool-day-select" onchange="caricaTurniPiscinaPerGiorno(this.value)">
                     <option value="martedi">Martedì</option>
                     <option value="giovedi">Giovedì</option>
                 </select>
             </div>
         
             <!-- Turno Mattina -->
-            <div style="margin-bottom: 15px; padding: 10px; background: rgba(0,0,0,0.1); border-radius: 8px;">
-                <strong style="color:var(--accent);">Mattina (2 squadre)</strong><br><br>
+            <div class="admin-pool-shift admin-pool-shift-morning">
+                <strong class="admin-accent">Mattina (2 squadre)</strong><br><br>
                 <label>Squadra 1:</label>
                 <select id="piscinaMattina1" class="piscinaSquadreSelect">
                     <option value="">Nessuna</option>
@@ -265,8 +265,8 @@
             </div>
             
             <!-- Turno Pomeriggio -->
-            <div style="padding: 10px; background: rgba(0,0,0,0.1); border-radius: 8px;">
-                <strong style="color:var(--accent);">Pomeriggio (2 squadre)</strong><br><br>
+            <div class="admin-pool-shift">
+                <strong class="admin-accent">Pomeriggio (2 squadre)</strong><br><br>
                 <label>Squadra 1:</label>
                 <select id="piscinaPomeriggio1" class="piscinaSquadreSelect">
                     <option value="">Nessuna</option>
@@ -283,7 +283,7 @@
             </button>
         </div>
 
-        <div class="card register-card team-assignment-card" style="margin-top: 20px;">
+        <div class="card register-card team-assignment-card admin-section-spaced">
             <div class="register-header">
                 <h3>Imposta Squadre Animatori</h3>
                 <span class="register-legend">Assegna ogni animatore</span>
@@ -304,7 +304,7 @@
         </div>
 
             <!-- Meteo e previsioni dei prossimi giorni -->
-        <div class="card weather-card" style="width: 100%; margin-top: 20px;">
+        <div class="card weather-card admin-full-section">
             <div class="weather-header">
                 <h3>Meteo Oggi</h3>
                 <span class="weather-location">📍 Montevarchi</span>
@@ -329,7 +329,7 @@
 
 
             <!-- Card Conteggi Presenze Giornaliere (aggiornamento automatico) -->
-            <div class="card presenze-card" id="presenzeCard" style="width: 100%; margin-top: 20px;">
+            <div class="card presenze-card admin-full-section" id="presenzeCard">
                 <div class="register-header">
                     <h3>Presenze di oggi</h3>
                     <span class="register-legend" id="presenzeDataLabel"></span>
@@ -379,25 +379,24 @@
             </div>
         </div>
 
-        <div class="card register-card full-width" style="margin-top: 20px;">
+        <div class="card register-card full-width admin-section-spaced">
             <div class="register-header">
                 <h3>Gestione Avvisi</h3>
                 <span class="register-legend">Comunica con animatori e staff</span>
             </div>
         
             <!-- Form Inserimento Avviso Admin -->
-            <div style="margin-bottom: 20px; padding: 15px; background: rgba(0,0,0,0.05); border-radius: 8px;">
+            <div class="admin-notice-editor">
                 <label for="adminAvvisoInput"><strong>Inserisci nuovo avviso:</strong></label>
-                <textarea id="adminAvvisoInput" placeholder="Scrivi il tuo avviso qui..." 
-                class="avviso-input" style="width: 100%; min-height: 80px; padding: 10px; margin: 10px 0; border-radius: 12px; border: 1px solid rgba(255, 140, 26, 0.28); background: #100d0e; color: var(--text); font-family: inherit; resize: none; box-sizing: border-box;"></textarea>
-                <button onclick="salvaAvvisoAdmin()" type="button" style="background: var(--accent, #4ecdc4); color: white; padding: 8px 20px; border: none;border-radius: 4px; cursor: pointer; font-weight: bold;">Pubblica Avviso</button>
+                <textarea id="adminAvvisoInput" placeholder="Scrivi il tuo avviso qui..." class="avviso-input admin-notice-input"></textarea>
+                <button class="admin-notice-submit" onclick="salvaAvvisoAdmin()" type="button">Pubblica Avviso</button>
             </div>
         
             <!-- Lista Avvisi da Gestire/Eliminare -->
-            <div style="margin-top: 15px;">
-                <p style="color: #666; font-size: 0.85em; margin-bottom: 12px;">Elenco avvisi pubblicati nel sistema:</p>
-                <div id="adminAvvisiList" style="max-height: 400px; overflow-y: auto;">
-                    <p style="color: #999;">Caricamento avvisi...</p>
+            <div class="admin-notices-history">
+                <p class="admin-muted-copy">Elenco avvisi pubblicati nel sistema:</p>
+                <div id="adminAvvisiList" class="admin-notices-list">
+                    <p class="admin-muted-copy">Caricamento avvisi...</p>
                 </div>
             </div>
         </div>
@@ -464,7 +463,7 @@
             </div>
 
             <div class="modal-field-label">Animatore</div>
-            <p id="editAnimatorName" style="margin: 0; color: var(--text-muted);"></p>
+            <p id="editAnimatorName" class="admin-edit-animator-name"></p>
 
             <div class="modal-field-label">Settimane di presenza</div>
             <div class="modal-week-group">

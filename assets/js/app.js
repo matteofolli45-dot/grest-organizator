@@ -3,15 +3,36 @@
 // ==========================================
 const SUPABASE_URL = "https://gjoxvtqcmqmnunewcsgg.supabase.co";
 const SUPABASE_KEY = "sb_publishable_liOVczDXHXYACezbKqzGyA_NFMy0DeG";
+const APP_PAGE = document.body?.dataset.appPage || '';
+
+// Gestisce i reindirizzamenti che devono avvenire prima dell'inizializzazione della pagina.
+if (APP_PAGE === 'root-redirect') {
+    window.location.replace(`pages/grest/index.html${window.location.search}${window.location.hash}`);
+} else if (APP_PAGE === 'project-selection' || APP_PAGE === 'grest-home') {
+    try {
+        const returnFromEvents = APP_PAGE === 'project-selection' &&
+            new URLSearchParams(window.location.search).get('return') === 'eventi';
+        if (localStorage.getItem('grest_guida_iniziale_letta') !== '1' && !returnFromEvents) {
+            const guida = APP_PAGE === 'project-selection'
+                ? 'guida_iniziale.html'
+                : '../comune/guida_iniziale.html';
+            window.location.replace(guida);
+        }
+    } catch (error) {
+        console.warn('Memoria del browser non disponibile: apertura diretta della pagina.', error);
+    }
+}
 
 // Verifica ed inizializzazione sicura del client Supabase
 let sb = null;
-if (window.supabase && typeof window.supabase.createClient === 'function') {
-    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-} else {
-    console.error("Libreria Supabase non caricata. Verifica l'inclusione dello script Supabase nell'HTML.");
+if (APP_PAGE !== 'event-date-admin') {
+    if (window.supabase && typeof window.supabase.createClient === 'function') {
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    } else if (document.querySelector('script[src*="supabase-js"]')) {
+        console.error("Libreria Supabase non caricata. Verifica l'inclusione dello script Supabase nell'HTML.");
+    }
+    window.grestSupabaseClient = sb;
 }
-window.grestSupabaseClient = sb;
 
 const SABOR_MERENDA_PASSWORD = "sabatoratorio";
 const ADMIN_PASSWORD = "grest2026";
@@ -139,37 +160,35 @@ function mostraNotifica(messaggio, tipo = 'success') {
     }, 3000);
 }
 
-// Carica il file attività condiviso all'avvio.
-fetch('../../data/lista_attivita.txt')
-    .then(response => {
-        if (!response.ok) throw new Error("File lista_attivita.txt non trovato");
-        return response;
-    })
-    .then(response => {
-        return response.text();
-    })
-    .then(testo => {
-        caricaEParserizzaAttivita(testo);
-        popolaSelectGiochi();
-        if (typeof updateDashboard === 'function') {
-            updateDashboard();
-        }
-    })
-    .catch(err => console.error("Errore nel caricamento di lista_attivita.txt:", err));
+if (APP_PAGE !== 'root-redirect' && APP_PAGE !== 'event-date-admin') {
+    // Carica il file attività condiviso all'avvio.
+    fetch('../../data/lista_attivita.txt')
+        .then(response => {
+            if (!response.ok) throw new Error("File lista_attivita.txt non trovato");
+            return response;
+        })
+        .then(response => response.text())
+        .then(testo => {
+            caricaEParserizzaAttivita(testo);
+            popolaSelectGiochi();
+            if (typeof updateDashboard === 'function') {
+                updateDashboard();
+            }
+        })
+        .catch(err => console.error("Errore nel caricamento di lista_attivita.txt:", err));
 
-    // Carica il catalogo di base all'avvio
-fetch('../../data/lista_attivita.txt')
-    .then(response => {
-        if (!response.ok) throw new Error("File lista_attivita.txt non trovato");
-        return response;
-    })
-    .then(response => {
-        return response.text();
-    })
-    .then(testo => {
-        caricaEParserizzaListaAttivita(testo);
-    })
-    .catch(error => console.warn("Catalogo base non disponibile; attendo una nuova importazione:", error));
+    // Carica il catalogo di base all'avvio.
+    fetch('../../data/lista_attivita.txt')
+        .then(response => {
+            if (!response.ok) throw new Error("File lista_attivita.txt non trovato");
+            return response;
+        })
+        .then(response => response.text())
+        .then(testo => {
+            caricaEParserizzaListaAttivita(testo);
+        })
+        .catch(error => console.warn("Catalogo base non disponibile; attendo una nuova importazione:", error));
+}
 
 // ==========================================
 // 2. Calcoli Date e Settimane GREST
@@ -508,7 +527,7 @@ async function mostraAnimatori() {
 
     if (!tableBody) return;
     if (!sb) {
-        tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: red;">Connessione a Supabase non disponibile.</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="5" class="table-status table-status-error">Connessione a Supabase non disponibile.</td></tr>`;
         return;
     }
 
@@ -525,13 +544,13 @@ async function mostraAnimatori() {
 
         if (!isDateInGrestRange(dateToUse)) {
             if (titoloLista) titoloLista.textContent = "Data fuori dal GREST";
-            tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: #ff6b6b; padding: 20px;">La data selezionata non rientra nel periodo del GREST.</td></tr>`;
+            tableBody.innerHTML = `<tr><td colspan="5" class="table-status table-status-error table-status-spaced">La data selezionata non rientra nel periodo del GREST.</td></tr>`;
             return;
         }
 
         if (isWeekend(dateToUse)) {
             if (titoloLista) titoloLista.textContent = "Giorno di riposo (Weekend)";
-            tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: #ff9800; padding: 20px;">Nessun turno previsto per il fine settimana.</td></tr>`;
+            tableBody.innerHTML = `<tr><td colspan="5" class="table-status table-status-warning table-status-spaced">Nessun turno previsto per il fine settimana.</td></tr>`;
             return;
         }
 
@@ -544,7 +563,7 @@ async function mostraAnimatori() {
         titoloLista.textContent = `Animatori in Turno - Settimana ${weekNumber}`;
     }
 
-    tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center;">Caricamento animatori in corso...</td></tr>`;
+    tableBody.innerHTML = `<tr><td colspan="5" class="table-status">Caricamento animatori in corso...</td></tr>`;
 
     try {
         // ✅ Query semplice, senza join (i nomi squadra li risolviamo in JS)
@@ -575,7 +594,7 @@ async function mostraAnimatori() {
 
     } catch (err) {
         console.error("Errore caricamento animatori:", err);
-        tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: red;">Errore: ${err.message || 'Impossibile recuperare i dati'}</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="5" class="table-status table-status-error">Errore: ${err.message || 'Impossibile recuperare i dati'}</td></tr>`;
     }
 }
 
@@ -958,7 +977,7 @@ function renderTabellaAnimatori(lista, isPaginaAdmin = false) {
 
     if (animatoriCorrenti.length === 0) {
         const colspan = isPaginaAdmin ? 2 : 4;
-        tableBody.innerHTML = `<tr><td colspan="${colspan}" style="text-align: center; padding: 15px;">Nessun animatore trovato per i filtri selezionati.</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="${colspan}" class="table-status table-status-spaced">Nessun animatore trovato per i filtri selezionati.</td></tr>`;
         renderControlliPaginazione(0);
         return;
     }
@@ -987,12 +1006,12 @@ function renderTabellaAnimatori(lista, isPaginaAdmin = false) {
                 righeTabella.push(`
                     <tr>
                         <td><strong>${nomeCompleto}</strong></td>
-                        <td style="text-align: center;">
-                            <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">
-                                <button type="button" class="btn-edit" onclick="apriModalModifica('${animatore.id_animatore}')" style="background:#2f6f7d; color:white; border:none; padding:5px 10px; border-radius:4px; cursor:pointer;">
+                        <td class="animator-actions-cell">
+                            <div class="animator-row-actions">
+                                <button type="button" class="btn-edit" onclick="apriModalModifica('${animatore.id_animatore}')">
                                     Modifica
                                 </button>
-                                <button type="button" class="btn-delete" onclick="eliminaAnimatore('${animatore.id_animatore}', '${nomeCompleto.replace(/'/g, "\\'")}')" style="background:#e74c3c; color:white; border:none; padding:5px 10px; border-radius:4px; cursor:pointer;">
+                                <button type="button" class="btn-delete" onclick="eliminaAnimatore('${animatore.id_animatore}', '${nomeCompleto.replace(/'/g, "\\'")}')">
                                     Elimina
                                 </button>
                             </div>
@@ -2175,17 +2194,15 @@ async function aggiornaInfoArbitraggioEGioco(account, date) {
         refereeInfoEl.textContent = 'Nessun gioco da gestire oggi';
     }
 
-    const stileEvidenziato = 'color: #FF8C1A; font-weight: bold; background: rgba(255, 140, 26, 0.18); padding: 2px 6px; border-radius: 4px;';
-
     const rigoMattina = gestisceMattina
-        ? `<span style="${stileEvidenziato}">Mattina: ${giocoMattina} (Gestisci tu)</span></br>`
-        : `<span>Mattina: ${giocoMattina}</span></br>`;
+        ? `<span class="daily-game-assignment">Mattina: ${giocoMattina} (Gestisci tu)</span><br>`
+        : `<span>Mattina: ${giocoMattina}</span><br>`;
 
     const rigoPomeriggio = gestiscePomeriggio
-        ? `<span style="${stileEvidenziato}">Pomeriggio: ${giocoPomeriggio} (Gestisci tu)</span>`
+        ? `<span class="daily-game-assignment">Pomeriggio: ${giocoPomeriggio} (Gestisci tu)</span>`
         : `<span>Pomeriggio: ${giocoPomeriggio}</span>`;
 
-    dailyGameInfoEl.innerHTML = `${rigoMattina}<br style="display:block; margin-top:4px;">${rigoPomeriggio}`;
+    dailyGameInfoEl.innerHTML = `${rigoMattina}<br class="daily-game-info-break">${rigoPomeriggio}`;
 }
 
 function dettaglioGioco(animatore) {
@@ -2785,23 +2802,25 @@ async function importaListaAttivitaDaFile() {
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    const salvato = localStorage.getItem('grest_catalogo_attivita');
-    
-    if (salvato) {
-        // Se l'admin ha già importato un file in precedenza, usa quello
-        caricaEParserizzaListaAttivita(salvato);
-    } else {
-        // Altrimenti prova a caricare il file di default dal server
-        fetch('../../data/lista_attivita.txt')
-            .then(res => {
-                if (!res.ok) throw new Error('File lista_attivita.txt non trovato');
-                return res.text();
-            })
-            .then(testo => caricaEParserizzaListaAttivita(testo))
-            .catch(error => console.warn("Lista attivita predefinita non trovata:", error));
-    }
-});
+if (APP_PAGE !== 'root-redirect' && APP_PAGE !== 'event-date-admin') {
+    document.addEventListener('DOMContentLoaded', () => {
+        const salvato = localStorage.getItem('grest_catalogo_attivita');
+
+        if (salvato) {
+            // Se l'admin ha già importato un file in precedenza, usa quello
+            caricaEParserizzaListaAttivita(salvato);
+        } else {
+            // Altrimenti prova a caricare il file di default dal server
+            fetch('../../data/lista_attivita.txt')
+                .then(res => {
+                    if (!res.ok) throw new Error('File lista_attivita.txt non trovato');
+                    return res.text();
+                })
+                .then(testo => caricaEParserizzaListaAttivita(testo))
+                .catch(error => console.warn("Lista attivita predefinita non trovata:", error));
+        }
+    });
+}
 
 async function importaAttivitaDaFile() {
     const input = document.getElementById('importAttivitaFile');
@@ -3196,8 +3215,8 @@ async function caricaAvvisi() {
         if (error) throw error;
 
         if (!data || data.length === 0) {
-            if (odierniContainer) odierniContainer.innerHTML = '<p style="color: #999;">Nessun avviso per oggi.</p>';
-            if (storicoContainer) storicoContainer.innerHTML = '<p style="color: #999;">Nessun avviso nel registro.</p>';
+            if (odierniContainer) odierniContainer.innerHTML = '<p class="avvisi-empty avvisi-empty-muted">Nessun avviso per oggi.</p>';
+            if (storicoContainer) storicoContainer.innerHTML = '<p class="avvisi-empty avvisi-empty-muted">Nessun avviso nel registro.</p>';
             return;
         }
 
@@ -3357,20 +3376,20 @@ async function caricaAvvisiAdmin() {
         if (error) throw error;
 
         if (!data || data.length === 0) {
-            listContainer.innerHTML = '<p style="color: #999;">Nessun avviso presente nel database.</p>';
+            listContainer.innerHTML = '<p class="avvisi-empty avvisi-empty-muted">Nessun avviso presente nel database.</p>';
             return;
         }
 
         listContainer.innerHTML = data.map(a => `
-            <div style="position: relative; background: rgba(255,255,255,0.05); padding: 12px 14px; margin-bottom: 10px; border-radius: 6px; border-left: 4px solid var(--accent, #ff7b00);">
-                <div style="padding-right: 70px;">
-                    <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 6px;">
-                        <strong style="color: var(--accent, #ff7b00); font-size: 0.95em;">${a.autore || 'Anonimo'}</strong>
-                        <small style="color: #888; font-size: 0.8em;">${new Date(a.created_at).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}</small>
+            <div class="admin-notice-item">
+                <div class="admin-notice-content">
+                    <div class="admin-notice-meta">
+                        <strong class="admin-notice-author">${a.autore || 'Anonimo'}</strong>
+                        <small class="admin-notice-created">${new Date(a.created_at).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}</small>
                     </div>
-                    <p style="margin: 0; font-size: 0.95em; color: #fff; word-break: break-word; line-height: 1.4;">${a.testo}</p>
+                    <p class="admin-notice-text">${a.testo}</p>
                 </div>
-                <button onclick="eliminaAvvisoAdmin(${a.id})" title="Elimina avviso" style="position: absolute; top: 12px; right: 12px; width: auto !important; min-width: unset !important; background: #e63946; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.75em; font-weight: bold;">
+                <button class="admin-notice-delete" onclick="eliminaAvvisoAdmin(${a.id})" title="Elimina avviso">
                     ✕ Elimina
                 </button>
             </div>
@@ -3378,7 +3397,7 @@ async function caricaAvvisiAdmin() {
 
     } catch (err) {
         console.error("Errore caricamento avvisi admin:", err);
-        listContainer.innerHTML = '<p style="color: #e63946;">Errore durante il caricamento degli avvisi.</p>';
+        listContainer.innerHTML = '<p class="admin-notices-error">Errore durante il caricamento degli avvisi.</p>';
     }
 }
 
@@ -3610,7 +3629,7 @@ function renderRegistroValutazioni(listaAnimatori) {
 
     if (!listaAnimatori || listaAnimatori.length === 0) {
         thead.innerHTML = `<tr><th class="col-animatore">Animatore</th><th>Valutazione</th></tr>`;
-        tbody.innerHTML = `<tr><td colspan="2" style="text-align:center; padding:15px; color:#888;">Nessun animatore presente.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="2" class="table-status table-status-muted table-status-spaced">Nessun animatore presente.</td></tr>`;
         return;
     }
 
@@ -3720,7 +3739,7 @@ function assicuraModalMotivazioneValutazione() {
     container.innerHTML = `
         <div id="evaluationReasonModal" class="modal-overlay" aria-hidden="true">
             <section class="modal-box evaluation-reason-modal" role="dialog" aria-modal="true" aria-labelledby="evaluationReasonTitle">
-                <h2 id="evaluationReasonTitle" style="color: var(--accent)">Commento della valutazione</h2>
+                <h2 id="evaluationReasonTitle" class="evaluation-reason-title">Commento della valutazione</h2>
                 <p>Inserisci obbligatoriamente un commento per Attento o Critico.</p>
                 <div class="form-group">
                     <label for="evaluationReasonInput">Commento</label>
@@ -3915,7 +3934,7 @@ function renderTabellaAnimatoriPaginata(lista, isPaginaAdmin) {
     if (!tableBody) return;
 
     if (lista.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 20px;">Nessun animatore in turno per questa settimana.</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="5" class="table-status table-status-spaced">Nessun animatore in turno per questa settimana.</td></tr>`;
         renderControlliPaginazione(0);
         return;
     }
@@ -3939,7 +3958,7 @@ function renderTabellaAnimatoriPaginata(lista, isPaginaAdmin) {
             <td>${a.ruolo || 'Animatore'}</td>
             <td>${a.squadra ? 'Squadra ' + a.squadra : 'Nessuna'}</td>
             ${isPaginaAdmin ? `
-                <td style="text-align: right;">
+                <td class="table-actions-cell">
                     <button class="btn-elimina" onclick="eliminaAnimatore(${a.id_animatore}, '${a.nominativo || a.nome}')">
                         Elimina
                     </button>
@@ -4101,25 +4120,13 @@ function aggiornaVistaProgrammazione() {
 
         if (slot) {
             const badge = document.createElement('div');
-            // Flexbox per spingere il pulsante tutto a destra
-            badge.style.cssText = `
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                background: #2a2a2a;
-                border-left: 3px solid #d27b2d;
-                padding: 4px 8px;
-                margin-top: 5px;
-                border-radius: 4px;
-                color: #ffffff;
-                font-size: 13px;
-            `;
+            badge.className = 'programming-item';
 
             badge.innerHTML = `
-                <span><span style="color:#d27b2d; font-weight:bold;">[${item.fascia}]</span> ${item.nome}</span>
+                <span><span class="programming-slot">[${item.fascia}]</span> ${item.nome}</span>
                 <button onclick="eliminaProgrammazione(${item.id})" 
                         title="Rimuovi dalla programmazione"
-                        style="background: transparent; border: none; color: #ff4d4d; cursor: pointer; font-size: 14px; font-weight: bold; margin-left: 10px; padding: 0 4px;">
+                        class="programming-remove">
                     ✕
                 </button>
             `;
@@ -4284,7 +4291,7 @@ function renderAssegnazioneSquadre(listaAnimatori) {
     if (!tbody) return;
 
     if (!listaAnimatori || listaAnimatori.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="2" style="text-align:center; padding:15px; color:#888;">Nessun animatore presente.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="2" class="table-status table-status-muted table-status-spaced">Nessun animatore presente.</td></tr>';
         aggiornaPaginazioneSquadre(0);
         return;
     }
@@ -4662,7 +4669,7 @@ function assicuraModaleDettagliBambino() {
                     <h3>Problematica</h3>
                     <p id="childHealthProblem"></p>
                     <h3>Indicazioni per assisterlo</h3>
-                    <p id="childHealthInstructions" style="resize:none"></p>
+                    <p id="childHealthInstructions" class="child-health-instructions"></p>
                     <div class="modal-actions">
                         <button type="button" class="btn-confirm" id="closeChildHealthDetailsBtn">Chiudi</button>
                     </div>
@@ -6374,3 +6381,115 @@ document.addEventListener('DOMContentLoaded', async () => {
     await caricaSaborIncontro(dataInput.value);
     avviaSincronizzazioneSabor();
 });
+
+// ==========================================
+// 8. Inizializzatori delle pagine dedicate
+// ==========================================
+(() => {
+    const guideContinueButton = document.getElementById('guidaContinuaBtn');
+    if (guideContinueButton) {
+        guideContinueButton.addEventListener('click', () => {
+            try {
+                localStorage.setItem('grest_guida_iniziale_letta', '1');
+            } catch (error) {
+                console.warn('Memoria locale non disponibile; la guida potrebbe riapparire alla prossima visita.', error);
+            }
+            window.location.replace('scelta_progetto.html');
+        });
+    }
+
+    if (APP_PAGE === 'grest-home') {
+        const launchScreen = document.getElementById('grestLaunchScreen');
+        const app = document.getElementById('grestHomeApp');
+        const continueButton = document.getElementById('grestLaunchContinue');
+        if (launchScreen && app && continueButton &&
+            new URLSearchParams(window.location.search).get('from') === 'scelta_progetto') {
+            launchScreen.hidden = false;
+            app.inert = true;
+            app.setAttribute('aria-hidden', 'true');
+            continueButton.addEventListener('click', () => {
+                launchScreen.hidden = true;
+                app.inert = false;
+                app.removeAttribute('aria-hidden');
+                app.querySelector('#menuToggle')?.focus();
+            });
+        }
+    }
+
+    if (APP_PAGE !== 'event-date-admin') return;
+
+    const byId = id => document.getElementById(id);
+    const eventNames = { giropizza: 'Giropizza', pranzo: 'Pranzo in oratorio' };
+    let accessPassword = '';
+
+    async function loadEventDates() {
+        const { data, error } = await db.from('eventi_date').select('*').order('data');
+        if (error) {
+            byId('messaggio').textContent = 'Impossibile leggere le date: ' + error.message;
+            return;
+        }
+        byId('lista').replaceChildren(...data.map(eventDate => {
+            const item = document.createElement('li');
+            const label = document.createElement('span');
+            label.textContent = eventDate.data.split('-').reverse().join('/') + ', ' + eventNames[eventDate.evento];
+            item.append(label);
+
+            const removeButton = document.createElement('button');
+            removeButton.textContent = 'Elimina';
+            removeButton.addEventListener('click', () => {
+                if (confirm('Eliminare questa data?')) saveEventDate('delete', eventDate.evento, eventDate.data);
+            });
+            item.append(removeButton);
+            return item;
+        }));
+        if (!data.length) byId('lista').textContent = 'Nessuna data programmata.';
+    }
+
+    async function saveEventDate(action, event, date) {
+        const { error } = await db.functions.invoke('manage-event-dates', {
+            body: { action, evento: event, data: date, password: accessPassword }
+        });
+        if (error) {
+            if (error.context?.status === 401) {
+                accessPassword = '';
+                byId('main').hidden = true;
+                byId('accesso').hidden = false;
+                byId('errore').textContent = 'Password errata o scaduta.';
+            } else {
+                byId('messaggio').textContent = 'Operazione non riuscita: ' + error.message;
+            }
+            return;
+        }
+        byId('messaggio').textContent = action === 'insert' ? 'Salvato per tutti.' : 'Data eliminata.';
+        loadEventDates();
+    }
+
+    async function verifyEventAdmin(event) {
+        event.preventDefault();
+        const password = byId('password').value;
+        const { error } = await db.functions.invoke('manage-event-dates', {
+            body: { action: 'verify', password }
+        });
+        if (error) {
+            const status = error.context?.status;
+            byId('errore').textContent = status === 401
+                ? 'Password errata.'
+                : status === 503
+                    ? 'Password non configurata: aggiungi EVENTS_ADMIN_PASSWORD nelle Edge Function Secrets di Supabase.'
+                    : 'Accesso non disponibile: ' + error.message;
+            return;
+        }
+        accessPassword = password;
+        byId('errore').textContent = '';
+        byId('password').value = '';
+        byId('accesso').hidden = true;
+        byId('main').hidden = false;
+        loadEventDates();
+    }
+
+    byId('nuovo').addEventListener('submit', event => {
+        event.preventDefault();
+        saveEventDate('insert', byId('evento').value, byId('data').value);
+    });
+    byId('accesso').addEventListener('submit', verifyEventAdmin);
+})();
